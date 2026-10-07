@@ -1,0 +1,6 @@
+# Supabase CLI local state
+.branches
+.temp
+
+# Local settings and production credentials (see .env.example)
+.env
