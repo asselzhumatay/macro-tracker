@@ -169,3 +169,48 @@ async def test_out_of_range_targets_are_rejected(
 
     assert res.status_code == 502
     assert db.updates.get("targets", []) == []
+
+
+async def test_prompt_includes_history_and_frequent_foods(
+    client: AsyncClient, claude: FakeAnthropic, db: FakeSupabase
+) -> None:
+    # The fake returns the same rows for every daily_totals query, so "today"
+    # and the history both see these two days.
+    db.tables["daily_totals"] = [
+        {
+            "eaten_on": "2026-10-07",
+            "calories": 1800,
+            "protein_g": 80,
+            "carbs_g": 200,
+            "fat_g": 60,
+        },
+        {
+            "eaten_on": "2026-10-08",
+            "calories": 2200,
+            "protein_g": 100,
+            "carbs_g": 250,
+            "fat_g": 70,
+        },
+    ]
+    db.tables["meal_items"] = [
+        {"name": "Greek yogurt"},
+        {"name": "greek yogurt "},
+        {"name": "Rice"},
+    ]
+
+    await client.post(
+        "/api/py/messages", json={**BODY, "message": "how did I do this month?"}
+    )
+
+    system = claude.calls[0]["system"]
+    assert "2026-10-07: 1800, 80, 200, 60" in system
+    assert "Average per logged day: 2000 kcal, 90 g" in system
+    assert "greek yogurt (2), rice (1)" in system
+
+
+async def test_prompt_says_when_there_is_no_history(
+    client: AsyncClient, claude: FakeAnthropic
+) -> None:
+    await client.post("/api/py/messages", json=BODY)
+
+    assert "No meals logged in the 30 days before today." in claude.calls[0]["system"]

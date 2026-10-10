@@ -47,6 +47,15 @@ class _Query:
     def order(self, *args: Any) -> "_Query":
         return self
 
+    def gte(self, *args: Any) -> "_Query":
+        return self
+
+    def lt(self, *args: Any) -> "_Query":
+        return self
+
+    def lte(self, *args: Any) -> "_Query":
+        return self
+
     def update(self, values: dict[str, Any]) -> "_Query":
         self.updates.append(values)
         return self
@@ -63,6 +72,7 @@ class FakeSupabase:
             "targets": [TARGETS],
             "daily_totals": [],
             "meals": [],
+            "meal_items": [],
         }
         self.rpc_calls: list[tuple[str, dict[str, Any]]] = []
         self.updates: dict[str, list[dict[str, Any]]] = {}

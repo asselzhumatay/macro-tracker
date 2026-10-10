@@ -35,7 +35,9 @@ browser ──POST /api/py/messages + Clerk token──▶ FastAPI (api/) ──
 `POST /api/py/messages {message, eaten_on, local_time}`
 (`api/app/services/meals.py`):
 
-1. `ensure_app_user()`, then load the day's targets, totals and meals.
+1. `ensure_app_user()`, then load the day's targets, totals and meals, plus the
+   past 30 days (daily totals, averages, ten most frequent foods) so Claude can
+   answer questions about patterns and give advice.
 2. One `messages.create` call with the system prompt `meal_system.j2` (rules,
    targets, totals, meals so far) and `output_config.format` set to a JSON
    schema: `{reply, meal_type | null, items[{name, quantity, calories,

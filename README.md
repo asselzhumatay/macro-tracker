@@ -14,6 +14,9 @@ MS&E 203 individual prototype, built from
   reply and, when the message describes food, a list of items with portions and
   macros. Food is saved as a meal; questions ("how much protein do I still
   need?") are answered from today's totals and nothing is saved.
+- **Advice and patterns** from your own data: "what am I missing to hit my
+  macros today?", "how did I do over the last two weeks?", "I want to build
+  muscle, how should I adjust my targets?" (Claude sees the last 30 days).
 - **Undo** removes a wrongly logged meal.
 - **Daily dashboard:** calories, protein, carbs and fat vs. targets, a 7-day
   calorie chart, and previous days via ← Prev / Next →.

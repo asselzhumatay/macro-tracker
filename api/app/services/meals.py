@@ -3,7 +3,8 @@ and updates the daily targets when the user asks for that."""
 
 import json
 import time
-from datetime import UTC, date, datetime
+from collections import Counter
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal
 
 import anthropic
@@ -112,27 +113,61 @@ class InvalidReplyError(Exception):
 _TOTAL_FIELDS = ("calories", "protein_g", "carbs_g", "fat_g")
 
 
+HISTORY_DAYS = 30
+
+
 async def _today(supabase: AsyncClient, eaten_on: date) -> dict[str, Any]:
-    """Targets, totals and meals for the day, as context for the prompt."""
+    """Targets, today's totals and meals, and the past 30 days, as context for
+    the prompt. RLS limits every query to the caller's own rows."""
+    start = (eaten_on - timedelta(days=HISTORY_DAYS)).isoformat()
+    day_iso = eaten_on.isoformat()
     targets = rows(await supabase.table("targets").select("*").execute())[0]
     totals = rows(
         await supabase.table("daily_totals")
         .select("*")
-        .eq("eaten_on", eaten_on.isoformat())
+        .eq("eaten_on", day_iso)
         .execute()
     )
     meals = rows(
         await supabase.table("meals")
         .select("meal_type, description")
-        .eq("eaten_on", eaten_on.isoformat())
+        .eq("eaten_on", day_iso)
         .order("created_at")
         .execute()
     )
+    past = rows(
+        await supabase.table("daily_totals")
+        .select("*")
+        .gte("eaten_on", start)
+        .lt("eaten_on", day_iso)
+        .order("eaten_on")
+        .execute()
+    )
+    foods = rows(
+        await supabase.table("meal_items")
+        .select("name, meals!inner(eaten_on)")
+        .gte("meals.eaten_on", start)
+        .lte("meals.eaten_on", day_iso)
+        .execute()
+    )
     day = totals[0] if totals else dict.fromkeys(_TOTAL_FIELDS, 0)
+    history = [
+        {"date": d["eaten_on"], **{f: round(float(d[f])) for f in _TOTAL_FIELDS}}
+        for d in past
+    ]
+    average = (
+        {f: round(sum(h[f] for h in history) / len(history)) for f in _TOTAL_FIELDS}
+        if history
+        else None
+    )
+    frequent = Counter(f["name"].strip().lower() for f in foods).most_common(10)
     return {
         "targets": targets,
         "totals": {f: round(float(day[f])) for f in _TOTAL_FIELDS},
         "meals": meals,
+        "history": history,
+        "average": average,
+        "frequent": frequent,
     }
 
 
