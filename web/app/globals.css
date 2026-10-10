@@ -235,11 +235,35 @@
     @apply font-mono text-xs text-muted uppercase;
     letter-spacing: 0.16em;
   }
+
+  /* Progress toward a daily target: an ink fill on a hairline track. */
+  .meter {
+    @apply h-1 w-full bg-hair;
+  }
+
+  .meter-fill {
+    @apply h-full bg-ink;
+    transition: width 240ms ease;
+  }
+
+  /* One day in the week chart. The whole column is the hit target; the
+     selected day is solid ink, the others a lighter ink. */
+  .week-bar-fill {
+    @apply min-h-px bg-muted;
+    transition: background-color 160ms ease;
+  }
+
+  .week-bar[aria-pressed="true"] .week-bar-fill,
+  .week-bar:hover .week-bar-fill {
+    @apply bg-ink;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .row-arrow,
-  a.cell {
+  a.cell,
+  .meter-fill,
+  .week-bar-fill {
     transition: none;
   }
 }

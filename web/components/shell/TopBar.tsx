@@ -1,14 +1,4 @@
-import { Show, UserButton } from '@clerk/nextjs';
 import Link from 'next/link';
-
-import NavLink from '@/components/shell/NavLink';
-
-const NAV = [
-  { href: '/chat', label: 'Chat' },
-  { href: '/agents', label: 'Agents' },
-  { href: '/structured', label: 'Structured' },
-  { href: '/stats', label: 'Stats' },
-];
 
 function TopBar() {
   return (
@@ -18,24 +8,11 @@ function TopBar() {
           href="/"
           className="font-mono font-semibold text-[15px] uppercase tracking-[0.06em]"
         >
-          a-stack
+          Macro Tracker
         </Link>
-        <Show when="signed-in">
-          <nav className="flex flex-1 gap-5 overflow-x-auto font-mono text-sm">
-            {NAV.map((item) => (
-              <NavLink key={item.href} href={item.href}>
-                {item.label}
-              </NavLink>
-            ))}
-          </nav>
-          <UserButton />
-        </Show>
-        <Show when="signed-out">
-          <div className="flex flex-1 justify-end gap-5 font-mono text-sm">
-            <Link href="/sign-in">Sign in</Link>
-            <Link href="/sign-up">Sign up</Link>
-          </div>
-        </Show>
+        <span className="flex-1 text-right font-mono text-muted text-xs">
+          Estimates by Claude · not medical advice
+        </span>
       </div>
     </header>
   );

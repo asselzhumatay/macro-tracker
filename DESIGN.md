@@ -28,8 +28,8 @@ red.
 
 ## Layout
 
-A top bar (app name in uppercase mono, mono nav with the active link
-underlined, the Clerk `UserButton`) over a centered 1128 px column. Content
+A top bar (app name in uppercase mono, a muted disclaimer) over a centered
+1128 px column. Content
 uses `--spacing-pad` (24 px) for rows and label bars and `--spacing-pad-wide`
 (44 px) for prose; both collapse to 20 px below 900 px.
 
@@ -51,6 +51,5 @@ radius and shadow tokens are zero, and buttons are uppercase mono.
 ## Implementation
 
 All tokens and component classes live in `web/app/globals.css` (`@theme` and
-`@layer components`). Clerk components are matched through
-`web/lib/appearance.ts`. To re-theme, change the tokens — never override
+`@layer components`). To re-theme, change the tokens — never override
 colors in component files.

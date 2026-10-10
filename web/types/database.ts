@@ -7,285 +7,125 @@ export type Json =
   | Json[]
 
 export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "14.18"
+  }
   public: {
     Tables: {
-      agent_runs: {
+      meal_items: {
         Row: {
-          activity: Json
-          agent_id: string
-          cancel_requested: boolean
-          cost_usd: number | null
-          created_at: string
-          error: string | null
-          finished_at: string | null
+          calories: number
+          carbs_g: number
+          fat_g: number
           id: string
-          input_tokens: number | null
-          output_tokens: number | null
-          prompt: string
-          result: string | null
-          started_at: string | null
-          status: string
-          user_id: string
+          meal_id: string
+          name: string
+          position: number
+          protein_g: number
+          quantity: string
         }
         Insert: {
-          activity?: Json
-          agent_id: string
-          cancel_requested?: boolean
-          cost_usd?: number | null
-          created_at?: string
-          error?: string | null
-          finished_at?: string | null
+          calories: number
+          carbs_g: number
+          fat_g: number
           id?: string
-          input_tokens?: number | null
-          output_tokens?: number | null
-          prompt: string
-          result?: string | null
-          started_at?: string | null
-          status?: string
-          user_id?: string
+          meal_id: string
+          name: string
+          position: number
+          protein_g: number
+          quantity?: string
         }
         Update: {
-          activity?: Json
-          agent_id?: string
-          cancel_requested?: boolean
-          cost_usd?: number | null
-          created_at?: string
-          error?: string | null
-          finished_at?: string | null
+          calories?: number
+          carbs_g?: number
+          fat_g?: number
           id?: string
-          input_tokens?: number | null
-          output_tokens?: number | null
-          prompt?: string
-          result?: string | null
-          started_at?: string | null
-          status?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "agent_runs_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "agents"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "agent_runs_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      agents: {
-        Row: {
-          created_at: string
-          id: string
-          instructions: string
-          model: string
-          name: string
-          tools: string[]
-          user_id: string
-        }
-        Insert: {
-          created_at?: string
-          id?: string
-          instructions: string
-          model: string
-          name: string
-          tools?: string[]
-          user_id?: string
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          instructions?: string
-          model?: string
+          meal_id?: string
           name?: string
-          tools?: string[]
-          user_id?: string
+          position?: number
+          protein_g?: number
+          quantity?: string
         }
         Relationships: [
           {
-            foreignKeyName: "agents_user_id_fkey"
-            columns: ["user_id"]
+            foreignKeyName: "meal_items_meal_id_fkey"
+            columns: ["meal_id"]
             isOneToOne: false
-            referencedRelation: "users"
+            referencedRelation: "meals"
             referencedColumns: ["id"]
           },
         ]
       }
-      chat_messages: {
+      meals: {
         Row: {
-          chat_id: string
-          content: string
+          ai_estimate: Json | null
           created_at: string
-          file_ids: string[]
-          id: string
-          input_tokens: number | null
-          output_tokens: number | null
-          role: string
-          user_id: string
-        }
-        Insert: {
-          chat_id: string
-          content: string
-          created_at?: string
-          file_ids?: string[]
-          id?: string
-          input_tokens?: number | null
-          output_tokens?: number | null
-          role: string
-          user_id?: string
-        }
-        Update: {
-          chat_id?: string
-          content?: string
-          created_at?: string
-          file_ids?: string[]
-          id?: string
-          input_tokens?: number | null
-          output_tokens?: number | null
-          role?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "chat_messages_chat_id_fkey"
-            columns: ["chat_id"]
-            isOneToOne: false
-            referencedRelation: "chats"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "chat_messages_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      chats: {
-        Row: {
-          created_at: string
-          id: string
-          model: string
-          title: string
-          user_id: string
-        }
-        Insert: {
-          created_at?: string
-          id?: string
-          model: string
-          title: string
-          user_id?: string
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          model?: string
-          title?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "chats_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      files: {
-        Row: {
-          content_type: string
-          created_at: string
-          id: string
-          name: string
-          size_bytes: number
-          storage_path: string
-          user_id: string
-        }
-        Insert: {
-          content_type: string
-          created_at?: string
-          id?: string
-          name: string
-          size_bytes: number
-          storage_path: string
-          user_id?: string
-        }
-        Update: {
-          content_type?: string
-          created_at?: string
-          id?: string
-          name?: string
-          size_bytes?: number
-          storage_path?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "files_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      structured_runs: {
-        Row: {
-          created_at: string
+          description: string
           duration_ms: number | null
-          error: string | null
+          eaten_on: string
           id: string
           input_tokens: number | null
-          model: string
-          output: Json | null
+          meal_type: string
+          model: string | null
           output_tokens: number | null
-          prompt: string
-          schema: Json
-          user_id: string
+          reply: string
         }
         Insert: {
+          ai_estimate?: Json | null
           created_at?: string
+          description: string
           duration_ms?: number | null
-          error?: string | null
+          eaten_on: string
           id?: string
           input_tokens?: number | null
-          model: string
-          output?: Json | null
+          meal_type: string
+          model?: string | null
           output_tokens?: number | null
-          prompt: string
-          schema: Json
-          user_id?: string
+          reply?: string
         }
         Update: {
+          ai_estimate?: Json | null
           created_at?: string
+          description?: string
           duration_ms?: number | null
-          error?: string | null
+          eaten_on?: string
           id?: string
           input_tokens?: number | null
-          model?: string
-          output?: Json | null
+          meal_type?: string
+          model?: string | null
           output_tokens?: number | null
-          prompt?: string
-          schema?: Json
-          user_id?: string
+          reply?: string
         }
-        Relationships: [
-          {
-            foreignKeyName: "structured_runs_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
+      }
+      targets: {
+        Row: {
+          calories: number
+          carbs_g: number
+          fat_g: number
+          id: boolean
+          protein_g: number
+          updated_at: string
+        }
+        Insert: {
+          calories: number
+          carbs_g: number
+          fat_g: number
+          id?: boolean
+          protein_g: number
+          updated_at?: string
+        }
+        Update: {
+          calories?: number
+          carbs_g?: number
+          fat_g?: number
+          id?: boolean
+          protein_g?: number
+          updated_at?: string
+        }
+        Relationships: []
       }
       users: {
         Row: {
@@ -307,26 +147,34 @@ export type Database = {
       }
     }
     Views: {
-      session_stats: {
+      daily_totals: {
         Row: {
-          created_at: string | null
-          duration_ms: number | null
-          id: string | null
-          input_tokens: number | null
-          kind: string | null
-          model: string | null
-          output_tokens: number | null
-          status: string | null
-          title: string | null
+          calories: number | null
+          carbs_g: number | null
+          eaten_on: string | null
+          fat_g: number | null
+          meals: number | null
+          protein_g: number | null
         }
         Relationships: []
       }
     }
     Functions: {
       current_app_user_id: { Args: never; Returns: string }
-      fail_queued_run: {
-        Args: { message: string; run_id: string }
-        Returns: undefined
+      log_meal: {
+        Args: {
+          p_ai_estimate?: Json
+          p_description: string
+          p_duration_ms?: number
+          p_eaten_on: string
+          p_input_tokens?: number
+          p_items: Json
+          p_meal_type: string
+          p_model?: string
+          p_output_tokens?: number
+          p_reply: string
+        }
+        Returns: string
       }
     }
     Enums: {
@@ -346,12 +194,12 @@ export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -375,11 +223,11 @@ export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -400,11 +248,11 @@ export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -425,11 +273,11 @@ export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
     | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -442,11 +290,11 @@ export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema["CompositeTypes"]
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never = never,
+    : never) = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -460,4 +308,3 @@ export const Constants = {
     Enums: {},
   },
 } as const
-

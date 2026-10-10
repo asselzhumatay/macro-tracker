@@ -5,26 +5,21 @@ documentation to reflect any changes you make to the repository.
 
 ## Project Overview
 
-**a-stack** is a template for web applications built on Claude. It ships
-three demos that exercise every part of the stack; starting a new project
-means deleting demo code, not assembling infrastructure.
+**Macro Tracker** (MS&E 203 individual prototype, built from the a-stack
+template): users log meals by chatting in plain words; one Claude call per
+message estimates calories and macros and saves the meal; a one-page dashboard
+shows the day's totals vs. targets and the last seven days.
 
-- **Chat** (`/chat`) — streamed replies from Claude with PDF, image, and text
-  attachments uploaded straight to Supabase Storage.
-- **Agents** (`/agents`, `/runs/[id]`) — saved agent configurations run in the
-  background on Modal with the Claude Agent SDK and a choice of three tools.
-- **Structured output** (`/structured`) — JSON constrained to a user-written
-  schema.
-- **Stats** (`/stats`) — token usage and duration across all sessions.
+Version 1 has **no sign-in**: all data is shared and only server code (secret
+key) touches the database. Clerk sign-in and per-user data are planned for
+version 2. Modal and Terraform from the template were removed.
 
 ## Repository Structure
 
 ```
-├── web/          # Next.js app (Clerk auth, Supabase, server actions)
-├── api/          # FastAPI service under /api/py (chat, structured output)
-├── agent/        # Modal app: trigger endpoint + Agent SDK worker
-├── supabase/     # config.toml, migrations, seed, Makefile
-├── terraform/    # Vercel, Supabase, Cloudflare
+├── web/          # Next.js app: one page, server actions (secret key)
+├── api/          # FastAPI service under /api/py: POST /messages (Claude)
+├── supabase/     # config.toml, migrations, Makefile
 └── vercel.json   # Vercel Services: web + api in one project
 ```
 
@@ -60,9 +55,7 @@ Vendored in `.agents/skills` (symlinked into `.claude/skills`; provenance in
 | Skill | When to use |
 |-------|-------------|
 | `claude-api` | Anthropic SDK, Agent SDK, model ids, structured outputs |
-| `clerk`, `clerk-nextjs-patterns`, `clerk-webhooks`, `clerk-testing`, … | Auth flows, proxy, webhooks, Playwright sign-in |
+| `clerk`, `clerk-nextjs-patterns`, `clerk-webhooks`, `clerk-testing`, … | Version 2 sign-in |
 | `supabase-postgres-best-practices` | Schema, migrations, RLS, queries |
 | `shadcn` | Adding or modifying UI components |
 | `vercel-react-best-practices`, `web-design-guidelines` | React/Next.js code and UI review |
-| `terraform-style-guide` | Terraform changes |
-| `modal` | The agent service |

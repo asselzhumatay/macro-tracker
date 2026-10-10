@@ -2,139 +2,59 @@
 
 | Concern | Choice |
 |---|---|
-| Web | Next.js 16 (App Router, `proxy.ts`), React 19, Tailwind 4, shadcn/ui, bun |
-| Auth | Clerk 7 (Core 3); Supabase trusts Clerk session tokens (third-party auth) |
-| Database & files | Supabase Postgres (RLS everywhere) and Supabase Storage |
+| Web | Next.js 16 (App Router), React 19, Tailwind 4, shadcn/ui, bun |
 | API | FastAPI on Vercel, served by Vercel Services under `/api/py` |
-| Agents | Modal app running the Claude Agent SDK |
-| LLM | Anthropic Python SDK + Claude Agent SDK |
-| Infrastructure | Terraform: Vercel, Supabase, Cloudflare (local state) |
-
-Production only — there is no staging environment.
+| Database | Supabase Postgres |
+| LLM | Anthropic Python SDK, via the Stanford AI API Gateway |
+| Auth | None in version 1 (all data shared); Clerk planned for version 2 |
 
 ## Request flow
 
 ```
-browser ──/api/py/*──▶ FastAPI (api/) ──user token──▶ Supabase (RLS)
-   │                                   └──────────▶ Anthropic
-   ├──server actions──▶ Next.js (web/) ──user token──▶ Supabase (RLS)
-   │                         └──POST {run_id} + X-Trigger-Secret──▶ Modal trigger
-   └──uploads──────────────────────────user token──▶ Supabase Storage
-Modal worker ──secret key──▶ Supabase ; ──▶ Anthropic (Agent SDK)
-Clerk ──webhook──▶ web/app/api/webhooks/clerk ──secret key──▶ users
+browser ──POST /api/py/messages──▶ FastAPI (api/) ──▶ Stanford gateway ──▶ Claude
+   │                                   └──secret key──▶ Supabase (log_meal)
+   └──server actions──▶ Next.js (web/) ──secret key──▶ Supabase (read day, undo, targets)
 ```
 
 - **Same origin.** `vercel.json` routes `/api/py/*` to the `api` service and
-  everything else to `web`. Vercel preserves the request path, so FastAPI
-  mounts every route under `APIRouter(prefix="/api/py")`. There is no CORS
-  configuration, and each preview deployment pairs a web build with its own
-  API build. In development, `web/next.config.ts` rewrites `/api/py/*` to
-  `localhost:8000`.
-- **Pass-through auth.** The browser sends its Clerk session token as a
-  bearer token. FastAPI verifies it against Clerk's JWKS (`api/app/auth.py`)
-  and forwards the same token to Supabase (`api/app/deps.py`), so every API
-  read and write is subject to RLS.
-- **Secret-key users.** Only two pieces of code use the Supabase secret key:
-  the Clerk webhook route in `web/` and the Modal worker, which acts on behalf
-  of a run rather than a live session. The API never reads it.
-- **Uploads** go from the browser directly to Storage (avoiding Vercel's
-  4.5 MB request body limit) at `{clerk_sub}/{uuid}-{filename}`; storage
-  policies scope access by that first path segment.
+  everything else to `web`. In development, `web/next.config.ts` rewrites
+  `/api/py/*` to `localhost:8000`.
+- **Server-only database access.** Every table has RLS enabled with no policies
+  and grants only to `service_role`, so the publishable key can read nothing.
+  Both services use the secret key, which never reaches the browser (no
+  `NEXT_PUBLIC_` prefix).
 
-## Demos
+## Meal chat
 
-### Chat
+`POST /api/py/messages {message, eaten_on, local_time}`
+(`api/app/services/meals.py`):
 
-`createChat` (server action) inserts a chat titled from the first message.
-`POST /api/py/chats/{id}/messages` loads the history and attached files as
-the caller, turns files into Claude content blocks (PDF → `document`, images →
-`image`, text → inline text), saves the user message, and streams the reply
-as SSE frames: `delta`, then `done` with usage, or `error`. The assistant
-message is saved only when the stream completes. `web/lib/api.ts` holds the
-one shared SSE parser.
+1. Load the day's targets, totals and meals from Supabase.
+2. One `messages.create` call with the system prompt `meal_system.j2` (rules,
+   targets, totals, meals so far) and `output_config.format` set to a JSON
+   schema: `{reply, meal_type | null, items[{name, quantity, calories,
+   protein_g, carbs_g, fat_g}]}`. Pydantic validates the reply (including
+   non-negative numbers, which structured outputs can't express).
+3. If there are items, `log_meal()` saves the meal and items in one transaction,
+   with the reply, Claude's original output (`ai_estimate`), model, tokens and
+   duration. Otherwise nothing is saved and only the reply is returned.
 
-### Agents
+Gateway settings are named `AI_GATEWAY_*` / `LLM_MODEL` because tools such as
+Claude Code export `ANTHROPIC_BASE_URL`, which would otherwise override `.env`.
 
-An agent is a saved configuration: instructions, model, and a subset of
-three tools (`calculator`, `current_time`, `read_file`). `startRun` inserts a
-queued `agent_runs` row and POSTs its id to the Modal trigger; if the trigger
-fails, the run is marked failed through `fail_queued_run()`.
+## Data model
 
-On Modal, `trigger` (`agent/agent/server.py`) checks the shared secret and
-spawns `run_agent`, which claims the run with a conditional update (`queued` →
-`running`, so a duplicate trigger is a no-op). The worker runs the Agent SDK
-with an in-process MCP server exposing only the selected tools, no built-in
-tools, a turn limit, and a timeout. Every few seconds it writes a compact
-`activity` feed and checks `cancel_requested`; it finishes with the result,
-token usage, and cost. `/runs/[id]` polls the row every 2 s while the run is
-active. With no shell or file-system tools, the Modal container is sufficient
-isolation.
-
-For local development `agent/agent/local.py` serves the same trigger with
-uvicorn and executes runs in-process, because a Modal container cannot reach
-a local Supabase stack.
-
-### Structured output
-
-`POST /api/py/structured` calls Claude with `output_config.format` set to the
-user's JSON schema, saves a `structured_runs` row, and returns the parsed
-output, usage, and duration. A schema the API rejects becomes a 400 whose
-message is shown inline and saved as the run's `error`.
-
-### Stats
-
-`session_stats` is a `security_invoker` view unioning chats, agent runs, and
-structured runs, so the underlying tables' RLS applies.
-
-## Database
-
-Migrations live in `supabase/migrations/` (`NNN_snake_case.sql`, each opening
-with a header comment; every column is commented).
-
-| Table | Purpose |
+| Object | Purpose |
 |---|---|
-| `users` | Clerk user id ↔ internal UUID; written only by the webhook |
-| `files` | Uploaded objects in the private `uploads` bucket |
-| `chats`, `chat_messages` | Chat sessions and turns (with token usage) |
-| `agents`, `agent_runs` | Agent configurations and their runs |
-| `structured_runs` | Structured-output requests and results |
-| `session_stats` (view) | One row per session for the stats page |
+| `targets` | One shared row of daily goals (version 1) |
+| `meals` | One logged meal: date, type, the user's text, Claude's reply and raw estimate, usage |
+| `meal_items` | The foods of a meal with portion and macros |
+| `log_meal()` | Inserts a meal and its items atomically |
+| `daily_totals` | View: calories and macros per day |
+| `users` | From the template; unused until Clerk is added in version 2 |
 
-- `current_app_user_id()` (`SECURITY DEFINER`, `search_path = ''`) maps
-  `auth.jwt()->>'sub'` to `users.id`. Every table has `user_id` defaulting to
-  it, `ENABLE` + `FORCE ROW LEVEL SECURITY`, and owner policies of the form
-  `(SELECT current_app_user_id()) = user_id`.
-- Tables are not exposed to the Data API by default; each migration grants
-  exactly what `authenticated` and `service_role` need.
-- Owners may insert only `agent_id` and `prompt` into `agent_runs` and update
-  only `cancel_requested` (column privileges). The worker writes everything
-  else with the secret key.
-- Deleting a user (webhook `user.deleted`) cascades to all of their rows.
-  Storage objects are not removed.
+## Web
 
-## Models
-
-The allowlist lives in `web/lib/models.ts` (forms) and `api/app/config.py`
-(validation). The default is `claude-sonnet-5-5`; forms also offer
-`claude-opus-5-5` and `claude-haiku-4-5`. Chats and agents store their model,
-so the agent worker uses `agents.model` and needs no list of its own.
-
-## Infrastructure
-
-Terraform (`terraform/`) provisions the Vercel project (Services framework,
-Fluid compute, `iad1`, env vars), the Supabase project in `us-east-1` with its
-secret key and Clerk third-party auth, and Cloudflare DNS for Vercel and
-Clerk. Not in Terraform: the Clerk instance and webhook registration
-(dashboard), and Modal secrets and deploys (`agent/Makefile`).
-
-![Keys in production](/docs/keys-production.svg)
-
-**Known limitations:**
-
-- Preview deployments share production environment values, including the
-  production database.
-- Vercel Services share one project environment, so the FastAPI process also
-  receives `SUPABASE_SECRET_KEY`, `CLERK_SECRET_KEY`, and
-  `AGENT_TRIGGER_SECRET`, although its code never reads them. A compromise of
-  the API process could therefore bypass RLS. If that matters, host the Clerk
-  webhook outside this project.
+One page (`web/app/page.tsx` → `components/today/TodayView.tsx`). The browser
+supplies the date and time so "today" follows the user's time zone. Server
+actions in `web/lib/actions/day.ts` read a day, undo a meal, and save targets.

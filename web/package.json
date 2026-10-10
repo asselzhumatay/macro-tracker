@@ -1,5 +1,5 @@
 {
-  "name": "web",
+  "name": "macro-tracker-web",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -10,13 +10,11 @@
     "format": "biome format --write .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test",
     "db:types": "cd ../supabase && make types",
     "lint:fix": "biome check --write .",
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
-    "@clerk/nextjs": "^7.9.10",
     "@supabase/supabase-js": "^2.117.2",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.4.0",
@@ -30,15 +28,10 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.15",
-    "@clerk/backend": "^3.22.0",
-    "@clerk/testing": "^2.2.42",
-    "@playwright/test": "^1.63.0",
     "@tailwindcss/postcss": "^4",
     "@types/node": "22",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "jose": "^6.2.12",
-    "standardwebhooks": "^1.1.1",
     "tailwindcss": "^4",
     "typescript": "^7.0.2",
     "vitest": "^5.0.3"

@@ -22,15 +22,3 @@ pre-commit:
       root: "api/"
       glob: "*.py"
       run: uv run mypy app/ tests/
-    agent-lint:
-      root: "agent/"
-      glob: "*.py"
-      run: uv run ruff check {staged_files}
-    agent-format:
-      root: "agent/"
-      glob: "*.py"
-      run: uv run ruff format --check {staged_files}
-    agent-typecheck:
-      root: "agent/"
-      glob: "*.py"
-      run: uv run mypy agent/ tests/

@@ -15,8 +15,9 @@
   (`createChat`); file names match the component or module.
 - Prefer `interface` over `type` for object shapes.
 - Component files `export default` the component at the end of the file.
-- Server-side writes are server actions in `web/lib/actions/*.ts`
-  (`'use server'`), using the RLS client from `web/lib/supabase/server.ts`.
+- Server-side reads and writes are server actions in `web/lib/actions/*.ts`
+  (`'use server'`), using the secret client from `web/lib/supabase/secret.ts`
+  (version 1 has no sign-in).
   A `'use server'` file exports only async functions.
 
 ### Import grouping
@@ -37,7 +38,7 @@ import { createChat } from '@/lib/actions/chats';
 - **Linting/formatting:** ruff; **type checking:** strict mypy (`mypy.ini`).
   Always include type hints. If extensive type errors appear, stop and ask.
 - Use `x | None`, never `Optional`.
-- Python 3.12 in both `api/` and `agent/`.
+- Python 3.12 in `api/`.
 
 ### Import grouping
 
@@ -63,4 +64,5 @@ from app.config import settings
 
 - One migration per change, `NNN_snake_case.sql`, opening with a header
   comment giving its title and rationale. Comment every table and column.
-- Every user-owned table follows the RLS pattern in ARCHITECTURE.md.
+- Every table enables RLS; in version 1 only `service_role` has grants (see
+  ARCHITECTURE.md).
