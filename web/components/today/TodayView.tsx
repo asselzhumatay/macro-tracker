@@ -163,11 +163,11 @@ function TodayView() {
                 />
               </div>
               <div className="mono-label border-hair border-b px-pad py-3">
-                Last 7 days · kcal
+                Last 7 days
               </div>
               <WeekChart
                 week={day.week}
-                target={day.targets.calories}
+                targets={day.targets}
                 selected={date}
                 onSelect={setDate}
               />
