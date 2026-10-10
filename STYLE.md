@@ -16,8 +16,7 @@
 - Prefer `interface` over `type` for object shapes.
 - Component files `export default` the component at the end of the file.
 - Server-side reads and writes are server actions in `web/lib/actions/*.ts`
-  (`'use server'`), using the secret client from `web/lib/supabase/secret.ts`
-  (version 1 has no sign-in).
+  (`'use server'`), using the RLS client from `web/lib/supabase/server.ts`.
   A `'use server'` file exports only async functions.
 
 ### Import grouping
@@ -64,5 +63,4 @@ from app.config import settings
 
 - One migration per change, `NNN_snake_case.sql`, opening with a header
   comment giving its title and rationale. Comment every table and column.
-- Every table enables RLS; in version 1 only `service_role` has grants (see
-  ARCHITECTURE.md).
+- Every user-owned table has `user_id` and the RLS pattern in ARCHITECTURE.md.

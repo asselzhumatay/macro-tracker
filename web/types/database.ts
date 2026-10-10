@@ -25,6 +25,7 @@ export type Database = {
           position: number
           protein_g: number
           quantity: string
+          user_id: string | null
         }
         Insert: {
           calories: number
@@ -36,6 +37,7 @@ export type Database = {
           position: number
           protein_g: number
           quantity?: string
+          user_id?: string | null
         }
         Update: {
           calories?: number
@@ -47,6 +49,7 @@ export type Database = {
           position?: number
           protein_g?: number
           quantity?: string
+          user_id?: string | null
         }
         Relationships: [
           {
@@ -54,6 +57,13 @@ export type Database = {
             columns: ["meal_id"]
             isOneToOne: false
             referencedRelation: "meals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meal_items_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
             referencedColumns: ["id"]
           },
         ]
@@ -71,6 +81,7 @@ export type Database = {
           model: string | null
           output_tokens: number | null
           reply: string
+          user_id: string | null
         }
         Insert: {
           ai_estimate?: Json | null
@@ -84,6 +95,7 @@ export type Database = {
           model?: string | null
           output_tokens?: number | null
           reply?: string
+          user_id?: string | null
         }
         Update: {
           ai_estimate?: Json | null
@@ -97,35 +109,55 @@ export type Database = {
           model?: string | null
           output_tokens?: number | null
           reply?: string
+          user_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "meals_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       targets: {
         Row: {
           calories: number
           carbs_g: number
           fat_g: number
-          id: boolean
+          id: string
           protein_g: number
           updated_at: string
+          user_id: string | null
         }
         Insert: {
           calories: number
           carbs_g: number
           fat_g: number
-          id?: boolean
+          id?: string
           protein_g: number
           updated_at?: string
+          user_id?: string | null
         }
         Update: {
           calories?: number
           carbs_g?: number
           fat_g?: number
-          id?: boolean
+          id?: string
           protein_g?: number
           updated_at?: string
+          user_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "targets_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       users: {
         Row: {
@@ -155,12 +187,23 @@ export type Database = {
           fat_g: number | null
           meals: number | null
           protein_g: number | null
+          user_id: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "meals_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Functions: {
+      claim_unowned_rows: { Args: { clerk_id: string }; Returns: undefined }
       current_app_user_id: { Args: never; Returns: string }
+      ensure_app_user: { Args: never; Returns: string }
       log_meal: {
         Args: {
           p_ai_estimate?: Json

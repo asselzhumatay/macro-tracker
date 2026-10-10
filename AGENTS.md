@@ -10,14 +10,14 @@ template): users log meals by chatting in plain words; one Claude call per
 message estimates calories and macros and saves the meal; a one-page dashboard
 shows the day's totals vs. targets and the last seven days.
 
-Version 1 has **no sign-in**: all data is shared and only server code (secret
-key) touches the database. Clerk sign-in and per-user data are planned for
-version 2. Modal and Terraform from the template were removed.
+Version 2 adds **Clerk sign-in** (development instance on `*.vercel.app`, per
+a-stack PR #1): each user's rows are protected by RLS, and both services act as
+the user. Modal and Terraform from the template were removed.
 
 ## Repository Structure
 
 ```
-├── web/          # Next.js app: one page, server actions (secret key)
+├── web/          # Next.js app: one page, Clerk, server actions (as the user)
 ├── api/          # FastAPI service under /api/py: POST /messages (Claude)
 ├── supabase/     # config.toml, migrations, Makefile
 └── vercel.json   # Vercel Services: web + api in one project
@@ -55,7 +55,7 @@ Vendored in `.agents/skills` (symlinked into `.claude/skills`; provenance in
 | Skill | When to use |
 |-------|-------------|
 | `claude-api` | Anthropic SDK, Agent SDK, model ids, structured outputs |
-| `clerk`, `clerk-nextjs-patterns`, `clerk-webhooks`, `clerk-testing`, … | Version 2 sign-in |
+| `clerk`, `clerk-nextjs-patterns`, `clerk-webhooks`, `clerk-testing`, … | Sign-in, proxy, tokens |
 | `supabase-postgres-best-practices` | Schema, migrations, RLS, queries |
 | `shadcn` | Adding or modifying UI components |
 | `vercel-react-best-practices`, `web-design-guidelines` | React/Next.js code and UI review |

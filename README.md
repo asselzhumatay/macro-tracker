@@ -17,16 +17,19 @@ MS&E 203 individual prototype, built from
 - **Undo** removes a wrongly logged meal.
 - **Daily dashboard:** calories, protein, carbs and fat vs. targets, a 7-day
   calorie chart, and previous days via ← Prev / Next →.
-- **Editable targets** (shared in version 1).
+- **Targets** per person: edit them, or ask in the chat ("set my targets for
+  55 kg").
+- **Sign-in** with Clerk (email or Google); everyone sees only their own data.
 - Claude's original estimate is stored next to the saved items (`meals.ai_estimate`)
   so edits and accuracy can be evaluated later.
 
-## Version 1 scope
+## Accounts and data
 
-No sign-in: everyone who opens the site shares one log and one set of targets.
-Only server code touches the database (with the Supabase secret key), so the
-browser never has database access. Version 2 adds Clerk sign-in and per-user
-data; photo logging may follow.
+Version 2 adds Clerk sign-in (a Clerk *development* instance, because the app
+runs on a `*.vercel.app` address; see a-stack PR #1). Every row has an owner and
+Supabase row-level security returns only the signed-in user's rows. The web app
+and the API act as the user with their Clerk session token; no service uses the
+Supabase secret key. Version 1 (no sign-in, shared data) is in the Git history.
 
 ## Stack
 
@@ -35,7 +38,8 @@ data; photo logging may follow.
 | Web | Next.js 16 (App Router), React 19, Tailwind 4, shadcn/ui, bun (`web/`) |
 | API | FastAPI under `/api/py`, Python 3.12, uv (`api/`) |
 | LLM | Claude Opus 5.5 via the Stanford AI API Gateway (Anthropic Messages API, structured JSON output) |
-| Database | Supabase Postgres (`supabase/migrations/`) |
+| Auth | Clerk (Supabase third-party auth) |
+| Database | Supabase Postgres with RLS (`supabase/migrations/`) |
 | Hosting | Vercel Services: web + API in one project (`vercel.json`) |
 
 ## Run it locally
@@ -43,12 +47,16 @@ data; photo logging may follow.
 Prerequisites: Node ≥ 22, bun, uv, and the Supabase CLI (`brew install node uv
 oven-sh/bun/bun supabase/tap/supabase`).
 
-1. **Database.** Create a Supabase project, then from the repository root:
-   `supabase login`, `supabase link --project-ref <ref>`, `supabase db push`.
-2. **Settings.** Copy `api/.env.example` to `api/.env` and `web/.env.example`
-   to `web/.env`, and fill them in (Supabase URL and secret key; Stanford
-   gateway key, or an Anthropic key). These files are git-ignored.
-3. **Run** the API and the web app in two terminals:
+1. **Clerk.** Create an application, activate the Supabase integration
+   (<https://clerk.com/setup/supabase>), and note its Frontend API domain.
+2. **Database.** Create a Supabase project, add Clerk under Authentication →
+   Third-Party Auth, then from the repository root: `supabase login`,
+   `supabase link --project-ref <ref>`, `supabase db push`.
+3. **Settings.** Copy `api/.env.example` to `api/.env` and `web/.env.example`
+   to `web/.env`, and fill them in (Clerk keys and JWKS URL, Supabase URL and
+   publishable key, Stanford gateway key or an Anthropic key). These files are
+   git-ignored.
+4. **Run** the API and the web app in two terminals:
    ```bash
    cd api && make install && make dev     # http://localhost:8000
    cd web && make install && make dev     # http://localhost:3000
@@ -67,8 +75,12 @@ checks that CI also runs on every push.
 ## Deploy
 
 Vercel builds both services from `main` on every push. The Vercel project needs
-these environment variables: `SUPABASE_URL`, `SUPABASE_SECRET_KEY`,
-`AI_GATEWAY_URL`, `AI_GATEWAY_KEY`, `LLM_MODEL`.
+the variables from both `.env` files: `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`,
+`CLERK_SECRET_KEY` (sensitive), `NEXT_PUBLIC_CLERK_SIGN_IN_URL`,
+`NEXT_PUBLIC_CLERK_SIGN_UP_URL`, `NEXT_PUBLIC_SUPABASE_URL`,
+`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `CLERK_JWKS_URL`, `SUPABASE_URL`,
+`SUPABASE_PUBLISHABLE_KEY`, `AI_GATEWAY_URL`, `AI_GATEWAY_KEY` (sensitive),
+`LLM_MODEL`.
 
 ## Docs
 
