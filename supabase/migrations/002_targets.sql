@@ -1,35 +1,12 @@
--- Migration 002: ensure_app_user() and daily targets
+-- Migration 002: Daily targets (version 1: one shared row, no per-user data)
 --
--- ensure_app_user() creates the caller's users row on first visit, so the app
--- works before (or without) the Clerk webhook. It only ever inserts the row for
--- the verified Clerk user id in the caller's own token.
---
--- targets holds one row of daily goals per user; the app falls back to
--- defaults until the user saves their own.
-
-CREATE FUNCTION ensure_app_user()
-RETURNS UUID
-LANGUAGE sql
-VOLATILE
-SECURITY DEFINER
-SET search_path = ''
-AS $$
-  INSERT INTO public.users (clerk_user_id)
-  SELECT auth.jwt()->>'sub'
-  WHERE auth.jwt()->>'sub' IS NOT NULL
-  ON CONFLICT (clerk_user_id) DO NOTHING;
-  SELECT id FROM public.users WHERE clerk_user_id = (SELECT auth.jwt()->>'sub');
-$$;
-
-COMMENT ON FUNCTION ensure_app_user() IS
-  'Creates the calling Clerk user''s users row if missing and returns users.id.';
-
-REVOKE EXECUTE ON FUNCTION ensure_app_user() FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION ensure_app_user() TO authenticated;
+-- Version 1 has no sign-in, so the whole app shares one set of goals. Only
+-- server code with the secret key (service_role) may read or write it: RLS is
+-- on with no policies, and anon/authenticated get no grants, so the
+-- publishable key sees nothing. Version 2 adds per-user ownership with Clerk.
 
 CREATE TABLE targets (
-  user_id UUID PRIMARY KEY DEFAULT current_app_user_id()
-    REFERENCES users (id) ON DELETE CASCADE,
+  id BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (id),
   calories INTEGER NOT NULL CHECK (calories BETWEEN 500 AND 10000),
   protein_g INTEGER NOT NULL CHECK (protein_g BETWEEN 0 AND 1000),
   carbs_g INTEGER NOT NULL CHECK (carbs_g BETWEEN 0 AND 1000),
@@ -37,29 +14,17 @@ CREATE TABLE targets (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-COMMENT ON TABLE targets IS 'Daily calorie and macro goals, one row per user.';
-COMMENT ON COLUMN targets.user_id IS 'Owner; defaults to the calling user.';
+COMMENT ON TABLE targets IS 'Daily calorie and macro goals; a single shared row in version 1.';
+COMMENT ON COLUMN targets.id IS 'Always TRUE, which limits the table to one row.';
 COMMENT ON COLUMN targets.calories IS 'Daily calorie goal (kcal).';
 COMMENT ON COLUMN targets.protein_g IS 'Daily protein goal (grams).';
 COMMENT ON COLUMN targets.carbs_g IS 'Daily carbohydrate goal (grams).';
 COMMENT ON COLUMN targets.fat_g IS 'Daily fat goal (grams).';
 COMMENT ON COLUMN targets.updated_at IS 'When the goals were last saved.';
 
+INSERT INTO targets (calories, protein_g, carbs_g, fat_g) VALUES (2000, 120, 225, 65);
+
 ALTER TABLE targets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE targets FORCE ROW LEVEL SECURITY;
 
-CREATE POLICY "owners read targets"
-  ON targets FOR SELECT TO authenticated
-  USING ((SELECT current_app_user_id()) = user_id);
-
-CREATE POLICY "owners insert targets"
-  ON targets FOR INSERT TO authenticated
-  WITH CHECK ((SELECT current_app_user_id()) = user_id);
-
-CREATE POLICY "owners update targets"
-  ON targets FOR UPDATE TO authenticated
-  USING ((SELECT current_app_user_id()) = user_id)
-  WITH CHECK ((SELECT current_app_user_id()) = user_id);
-
-GRANT SELECT, INSERT, UPDATE ON targets TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON targets TO service_role;
+GRANT SELECT, INSERT, UPDATE ON targets TO service_role;

@@ -1,16 +1,15 @@
 -- Migration 003: Meals, meal items, log_meal() and daily_totals
+-- (version 1: shared, server-only access)
 --
--- A meal is what the user typed ("2 eggs and toast") plus the items they
--- saved after reviewing Claude's estimate. ai_estimate keeps Claude's original
--- output so edits can be measured against it (the edit-rate eval).
+-- A meal is what the user typed ("2 eggs and toast") plus the items they saved
+-- after reviewing Claude's estimate. ai_estimate keeps Claude's original output
+-- so edits can be measured against it (the edit-rate eval).
 --
--- log_meal() writes a meal and its items in one transaction. It runs as the
--- caller (SECURITY INVOKER), so every insert is still subject to RLS.
+-- As with targets, RLS is on with no policies and only service_role has
+-- grants: the browser never queries these tables directly.
 
 CREATE TABLE meals (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID NOT NULL DEFAULT current_app_user_id()
-    REFERENCES users (id) ON DELETE CASCADE,
   eaten_on DATE NOT NULL,
   meal_type TEXT NOT NULL CHECK (meal_type IN ('breakfast', 'lunch', 'dinner', 'snack')),
   description TEXT NOT NULL CHECK (length(description) BETWEEN 1 AND 2000),
@@ -24,7 +23,6 @@ CREATE TABLE meals (
 
 COMMENT ON TABLE meals IS 'A logged meal: the user''s description and its saved items.';
 COMMENT ON COLUMN meals.id IS 'Meal id.';
-COMMENT ON COLUMN meals.user_id IS 'Owner; defaults to the calling user.';
 COMMENT ON COLUMN meals.eaten_on IS 'The user''s local calendar date of the meal.';
 COMMENT ON COLUMN meals.meal_type IS 'breakfast, lunch, dinner or snack.';
 COMMENT ON COLUMN meals.description IS 'What the user typed.';
@@ -35,12 +33,10 @@ COMMENT ON COLUMN meals.output_tokens IS 'Output tokens billed for the estimate.
 COMMENT ON COLUMN meals.duration_ms IS 'Wall-clock time of the Claude call.';
 COMMENT ON COLUMN meals.created_at IS 'When the meal was saved.';
 
-CREATE INDEX meals_user_id_eaten_on_idx ON meals (user_id, eaten_on DESC);
+CREATE INDEX meals_eaten_on_idx ON meals (eaten_on DESC, created_at);
 
 CREATE TABLE meal_items (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID NOT NULL DEFAULT current_app_user_id()
-    REFERENCES users (id) ON DELETE CASCADE,
   meal_id UUID NOT NULL REFERENCES meals (id) ON DELETE CASCADE,
   position SMALLINT NOT NULL,
   name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 200),
@@ -53,7 +49,6 @@ CREATE TABLE meal_items (
 
 COMMENT ON TABLE meal_items IS 'One food in a meal, as saved by the user.';
 COMMENT ON COLUMN meal_items.id IS 'Item id.';
-COMMENT ON COLUMN meal_items.user_id IS 'Owner; defaults to the calling user.';
 COMMENT ON COLUMN meal_items.meal_id IS 'Parent meal.';
 COMMENT ON COLUMN meal_items.position IS 'Order within the meal.';
 COMMENT ON COLUMN meal_items.name IS 'Food name, e.g. "scrambled eggs".';
@@ -64,40 +59,13 @@ COMMENT ON COLUMN meal_items.carbs_g IS 'Carbohydrate (grams).';
 COMMENT ON COLUMN meal_items.fat_g IS 'Fat (grams).';
 
 CREATE INDEX meal_items_meal_id_idx ON meal_items (meal_id, position);
-CREATE INDEX meal_items_user_id_idx ON meal_items (user_id);
 
 ALTER TABLE meals ENABLE ROW LEVEL SECURITY;
 ALTER TABLE meals FORCE ROW LEVEL SECURITY;
 ALTER TABLE meal_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE meal_items FORCE ROW LEVEL SECURITY;
 
-CREATE POLICY "owners read meals"
-  ON meals FOR SELECT TO authenticated
-  USING ((SELECT current_app_user_id()) = user_id);
-
-CREATE POLICY "owners insert meals"
-  ON meals FOR INSERT TO authenticated
-  WITH CHECK ((SELECT current_app_user_id()) = user_id);
-
-CREATE POLICY "owners delete meals"
-  ON meals FOR DELETE TO authenticated
-  USING ((SELECT current_app_user_id()) = user_id);
-
-CREATE POLICY "owners read meal items"
-  ON meal_items FOR SELECT TO authenticated
-  USING ((SELECT current_app_user_id()) = user_id);
-
--- The parent meal must be visible to the caller, so nobody can add items to
--- someone else's meal under their own user_id.
-CREATE POLICY "owners insert meal items"
-  ON meal_items FOR INSERT TO authenticated
-  WITH CHECK (
-    (SELECT current_app_user_id()) = user_id
-    AND meal_id IN (SELECT id FROM meals)
-  );
-
-GRANT SELECT, INSERT, DELETE ON meals, meal_items TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON meals, meal_items TO service_role;
+GRANT SELECT, INSERT, DELETE ON meals, meal_items TO service_role;
 
 -- items: [{"name", "quantity", "calories", "protein_g", "carbs_g", "fat_g"}, ...]
 CREATE FUNCTION log_meal(
@@ -146,16 +114,14 @@ BEGIN
 END;
 $$;
 
-COMMENT ON FUNCTION log_meal IS 'Saves a meal and its items atomically, as the caller (RLS applies).';
+COMMENT ON FUNCTION log_meal IS 'Saves a meal and its items in one transaction.';
 
-REVOKE EXECUTE ON FUNCTION log_meal FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION log_meal TO authenticated;
+REVOKE EXECUTE ON FUNCTION log_meal FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION log_meal TO service_role;
 
--- Per-day totals for the dashboard and history. security_invoker makes the
--- view apply the caller's RLS on meals and meal_items.
+-- Per-day totals for the dashboard and history.
 CREATE VIEW daily_totals WITH (security_invoker = true) AS
-SELECT m.user_id,
-       m.eaten_on,
+SELECT m.eaten_on,
        count(DISTINCT m.id)::INTEGER AS meals,
        COALESCE(sum(i.calories), 0) AS calories,
        COALESCE(sum(i.protein_g), 0) AS protein_g,
@@ -163,8 +129,8 @@ SELECT m.user_id,
        COALESCE(sum(i.fat_g), 0) AS fat_g
 FROM public.meals m
 LEFT JOIN public.meal_items i ON i.meal_id = m.id
-GROUP BY m.user_id, m.eaten_on;
+GROUP BY m.eaten_on;
 
-COMMENT ON VIEW daily_totals IS 'Calories and macros per user per day (RLS of the caller applies).';
+COMMENT ON VIEW daily_totals IS 'Calories and macros per day.';
 
-GRANT SELECT ON daily_totals TO authenticated, service_role;
+GRANT SELECT ON daily_totals TO service_role;
