@@ -32,6 +32,7 @@ class MessageIn(BaseModel):
 class MessageOut(BaseModel):
     reply: str
     meal: dict[str, Any] | None
+    targets: dict[str, int] | None
     input_tokens: int
     output_tokens: int
     duration_ms: int
@@ -43,7 +44,8 @@ async def send_message(
     supabase: AsyncClient = Depends(get_supabase),
     client: anthropic.AsyncAnthropic = Depends(get_anthropic_client),
 ) -> MessageOut:
-    """Reply to a chat message, logging a meal when it describes food.
+    """Reply to a chat message, logging a meal when it describes food and
+    saving new daily targets when the user asks to change them.
 
     An unreadable reply is a 502; an error from the model provider is a 502
     with its message.

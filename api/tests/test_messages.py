@@ -29,7 +29,10 @@ EGGS = {
             "fat_g": 3,
         },
     ],
+    "targets": None,
 }
+
+NEW_TARGETS = {"calories": 1800, "protein_g": 100, "carbs_g": 225, "fat_g": 55}
 
 
 async def test_food_is_logged_as_a_meal(
@@ -121,3 +124,48 @@ async def test_input_is_validated(client: AsyncClient, claude: FakeAnthropic) ->
         res = await client.post("/api/py/messages", json=bad)
         assert res.status_code == 422
     assert claude.calls == []
+
+
+async def test_requested_targets_are_saved(
+    client: AsyncClient, claude: FakeAnthropic, db: FakeSupabase
+) -> None:
+    claude.text = json.dumps(
+        {"reply": "Set.", "meal_type": None, "items": [], "targets": NEW_TARGETS}
+    )
+
+    res = await client.post(
+        "/api/py/messages", json={**BODY, "message": "set my targets for 55 kg"}
+    )
+
+    assert res.status_code == 200
+    assert res.json()["targets"] == NEW_TARGETS
+    [update] = db.updates["targets"]
+    assert {k: update[k] for k in NEW_TARGETS} == NEW_TARGETS
+    assert db.rpc_calls == []
+
+
+async def test_targets_untouched_without_a_request(
+    client: AsyncClient, db: FakeSupabase
+) -> None:
+    res = await client.post("/api/py/messages", json=BODY)
+
+    assert res.json()["targets"] is None
+    assert db.updates.get("targets", []) == []
+
+
+async def test_out_of_range_targets_are_rejected(
+    client: AsyncClient, claude: FakeAnthropic, db: FakeSupabase
+) -> None:
+    claude.text = json.dumps(
+        {
+            "reply": "Set.",
+            "meal_type": None,
+            "items": [],
+            "targets": {**NEW_TARGETS, "calories": 100},
+        }
+    )
+
+    res = await client.post("/api/py/messages", json=BODY)
+
+    assert res.status_code == 502
+    assert db.updates.get("targets", []) == []

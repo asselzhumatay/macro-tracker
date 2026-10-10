@@ -1,8 +1,9 @@
-"""Meal chat: one Claude call per message that replies and, for food, logs a meal."""
+"""Meal chat: one Claude call per message that replies, logs food as a meal,
+and updates the daily targets when the user asks for that."""
 
 import json
 import time
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Any, Literal
 
 import anthropic
@@ -16,8 +17,10 @@ from app.prompts import render_prompt
 
 MealType = Literal["breakfast", "lunch", "dinner", "snack"]
 
-# Structured outputs reject numeric bounds like "minimum"; FoodItem enforces >= 0.
+# Structured outputs reject numeric bounds like "minimum"; the Pydantic models
+# below enforce the ranges instead.
 _NUTRIENT = {"type": "number"}
+_GRAMS = {"type": "integer"}
 
 # Written out by hand (rather than generated from the models below) because
 # structured outputs require additionalProperties: false on every object.
@@ -54,8 +57,24 @@ REPLY_SCHEMA: dict[str, Any] = {
                 "additionalProperties": False,
             },
         },
+        "targets": {
+            "anyOf": [
+                {
+                    "type": "object",
+                    "properties": {
+                        "calories": _GRAMS,
+                        "protein_g": _GRAMS,
+                        "carbs_g": _GRAMS,
+                        "fat_g": _GRAMS,
+                    },
+                    "required": ["calories", "protein_g", "carbs_g", "fat_g"],
+                    "additionalProperties": False,
+                },
+                {"type": "null"},
+            ]
+        },
     },
-    "required": ["reply", "meal_type", "items"],
+    "required": ["reply", "meal_type", "items", "targets"],
     "additionalProperties": False,
 }
 
@@ -69,10 +88,21 @@ class FoodItem(BaseModel):
     fat_g: float = Field(ge=0)
 
 
+class Targets(BaseModel):
+    """Same ranges as the CHECK constraints on the targets table."""
+
+    calories: int = Field(ge=500, le=10000)
+    protein_g: int = Field(ge=0, le=1000)
+    carbs_g: int = Field(ge=0, le=1000)
+    fat_g: int = Field(ge=0, le=1000)
+
+
 class MealReply(BaseModel):
     reply: str
     meal_type: MealType | None
     items: list[FoodItem]
+    # Set only when the user asked to set or change their daily targets.
+    targets: Targets | None = None
 
 
 class InvalidReplyError(Exception):
@@ -115,7 +145,8 @@ async def handle_message(
 ) -> dict[str, Any]:
     """Ask Claude about `message`; if it describes food, save it as a meal.
 
-    Returns the reply, the saved meal (or None), token usage and duration.
+    Returns the reply, the saved meal and new targets (each None when nothing
+    changed), token usage and duration.
     Raises InvalidReplyError when the reply does not match the schema.
     """
     system = render_prompt(
@@ -171,9 +202,20 @@ async def handle_message(
         ).execute()
         meal = {"id": result.data, "meal_type": meal_type, "items": items}
 
+    targets = None
+    if parsed.targets:
+        targets = parsed.targets.model_dump()
+        await (
+            supabase.table("targets")
+            .update({**targets, "updated_at": datetime.now(UTC).isoformat()})
+            .eq("id", True)
+            .execute()
+        )
+
     return {
         "reply": parsed.reply,
         "meal": meal,
+        "targets": targets,
         "duration_ms": duration_ms,
         **usage,
     }

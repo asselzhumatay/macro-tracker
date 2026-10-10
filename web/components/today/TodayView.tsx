@@ -56,6 +56,10 @@ function TodayView() {
         eaten_on: date,
         local_time: localTime(),
       });
+      if (result.targets && !result.meal) {
+        // A targets change logs no meal, so keep the exchange in the thread.
+        await load(date);
+      }
       if (result.meal) {
         await load(date);
       } else {

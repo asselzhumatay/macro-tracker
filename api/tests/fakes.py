@@ -26,7 +26,7 @@ class FakeAnthropic:
 
     def __init__(self) -> None:
         self.calls: list[dict[str, Any]] = []
-        self.text = '{"reply": "Hi!", "meal_type": null, "items": []}'
+        self.text = '{"reply": "Hi!", "meal_type": null, "items": [], "targets": null}'
         self.error: Exception | None = None
         self.messages = _Messages(self)
 
@@ -34,8 +34,9 @@ class FakeAnthropic:
 class _Query:
     """A chainable query; every filter is a no-op and execute() returns `data`."""
 
-    def __init__(self, data: Any) -> None:
+    def __init__(self, data: Any, updates: list[dict[str, Any]] | None = None) -> None:
         self._data = data
+        self.updates = updates if updates is not None else []
 
     def select(self, *args: Any) -> "_Query":
         return self
@@ -46,12 +47,16 @@ class _Query:
     def order(self, *args: Any) -> "_Query":
         return self
 
+    def update(self, values: dict[str, Any]) -> "_Query":
+        self.updates.append(values)
+        return self
+
     async def execute(self) -> SimpleNamespace:
         return SimpleNamespace(data=self._data)
 
 
 class FakeSupabase:
-    """Serves fixed table contents and records rpc() calls."""
+    """Serves fixed table contents and records rpc() and update() calls."""
 
     def __init__(self) -> None:
         self.tables: dict[str, Any] = {
@@ -60,9 +65,10 @@ class FakeSupabase:
             "meals": [],
         }
         self.rpc_calls: list[tuple[str, dict[str, Any]]] = []
+        self.updates: dict[str, list[dict[str, Any]]] = {}
 
     def table(self, name: str) -> _Query:
-        return _Query(self.tables[name])
+        return _Query(self.tables[name], self.updates.setdefault(name, []))
 
     def rpc(self, name: str, params: dict[str, Any]) -> _Query:
         self.rpc_calls.append((name, params))

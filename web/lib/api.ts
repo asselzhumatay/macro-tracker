@@ -2,7 +2,7 @@
  * Browser helpers for the FastAPI service, served same-origin under /api/py.
  */
 
-import type { MealItem } from '@/lib/day';
+import type { Macros, MealItem } from '@/lib/day';
 
 export class ApiError extends Error {
   constructor(
@@ -17,12 +17,17 @@ export interface MessageResult {
   reply: string;
   /** The saved meal, or null when the message wasn't food. */
   meal: { id: string; meal_type: string; items: MealItem[] } | null;
+  /** The new daily targets, or null when the message didn't change them. */
+  targets: Macros | null;
   input_tokens: number;
   output_tokens: number;
   duration_ms: number;
 }
 
-/** Send a chat message; Claude replies and logs a meal when it describes food. */
+/**
+ * Send a chat message; Claude replies, logs a meal when it describes food, and
+ * saves new targets when the user asks to change them.
+ */
 export async function sendMessage(body: {
   message: string;
   eaten_on: string;
