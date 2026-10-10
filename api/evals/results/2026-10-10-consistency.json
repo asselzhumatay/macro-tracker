@@ -1,0 +1,16 @@
+{
+  "date": "2026-10-10",
+  "model": "claude-opus-5-5",
+  "runs_kcal": {
+    "a big plate of homemade lamb plov": [
+      905,
+      975,
+      945
+    ],
+    "a chicken burrito bowl from Chipotle": [
+      660,
+      660,
+      770
+    ]
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "date": "2026-10-10",
+  "model": "claude-opus-5-5",
+  "note": "Sample 12-day history (made up), not real user data.",
+  "rows": [
+    {
+      "question": "what am I missing to hit my macros today?",
+      "logged_meal": false,
+      "targets_changed": null,
+      "reply": "You have about 200 kcal left, but you still need 38 g protein, and you're already 12 g over on carbs (240 of 228 g) with 8 g of fat to spare. To close the protein gap without adding carbs, have about 150 g of grilled chicken breast (roughly 165 kcal, 35 g protein, 0 g carbs). A can of tuna in water (about 120 kcal, 26 g protein) or a whey shake made with water (about 120 kcal, 25 g protein) also works. This is a recurring pattern: on your 12 logged days you averaged 66 g protein, 34 g under target, and 258 g carbs, about 30 g over. Swapping half your usual rice or pasta portion for chicken, eggs or Greek yogurt would fix both. You could also have your latte as a smaller size or with skim milk to save carbs."
+    },
+    {
+      "question": "how did I do over the last two weeks? any patterns?",
+      "logged_meal": false,
+      "targets_changed": null,
+      "reply": "You logged 12 of the last 14 days (Oct 9 is missing, which means unlogged, not zero), averaging 1804 kcal, close to your 1850 target, with fat on target at 59 g versus 60 g. The clear pattern is low protein and high carbs: you averaged 66 g protein, 34 g under your 100 g target, and never went above 80 g, while carbs averaged 258 g, 30 g over your 228 g target. Your most frequent foods (latte, white rice, banana, oatmeal, pasta) are mostly carb-based, and chicken breast appeared only 3 times. Today follows the same pattern: 240 g carbs is already over target and protein is 62 g, 38 g short, with about 200 kcal left. For the rest of today, a 170 g tub of nonfat Greek yogurt (about 100 kcal, 17 g protein) or a can of tuna (about 120 kcal, 26 g protein) would close much of that gap. Going forward, try swapping half your usual rice or pasta portion for chicken, eggs, or tofu, and add a scoop of protein powder or some cottage cheese to your oatmeal."
+    },
+    {
+      "question": "I want to build muscle and go to the gym 4 times a week, how should I adjust my targets?",
+      "logged_meal": false,
+      "targets_changed": null,
+      "reply": "For muscle gain with 4 gym sessions a week, I'd suggest about 2100 kcal, 130 g protein, 250 g carbs and 65 g fat. That assumes a body weight around 65 kg (about 2 g protein per kg) and a small surplus of roughly 250 kcal over maintenance; tell me your weight, height and age and I can refine it. Protein is your biggest gap: over your 12 logged days you averaged 66 g, 34 g under your current 100 g target, and today you're at 62 g. Calories need to rise too, since you averaged 1804 kcal, slightly under your current 1850 target. To close the gap, add protein to foods you already eat often: chicken breast or eggs with your rice and pasta, Greek yogurt or a protein shake with your oatmeal, and a higher-protein milk in your latte. If you want these numbers saved, just ask me to set them."
+    }
+  ]
+}

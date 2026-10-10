@@ -1,0 +1,70 @@
+{
+  "date": "2026-10-10",
+  "model": "claude-opus-5-5",
+  "rows": [
+    {
+      "food": "a McDonald's Big Mac",
+      "reference": 590,
+      "estimate": 580,
+      "error_pct": -1.7,
+      "seconds": 6.9,
+      "tokens": 1705
+    },
+    {
+      "food": "a medium McDonald's french fries",
+      "reference": 320,
+      "estimate": 320,
+      "error_pct": 0.0,
+      "seconds": 6.1,
+      "tokens": 1790
+    },
+    {
+      "food": "a 12 oz can of Coca-Cola",
+      "reference": 140,
+      "estimate": 140,
+      "error_pct": 0.0,
+      "seconds": 6.4,
+      "tokens": 1708
+    },
+    {
+      "food": "a grande Starbucks caffe latte with 2% milk",
+      "reference": 190,
+      "estimate": 190,
+      "error_pct": 0.0,
+      "seconds": 8.9,
+      "tokens": 1793
+    },
+    {
+      "food": "a Chick-fil-A chicken sandwich",
+      "reference": 420,
+      "estimate": 420,
+      "error_pct": 0.0,
+      "seconds": 6.8,
+      "tokens": 1842
+    },
+    {
+      "food": "a Clif Bar, chocolate chip",
+      "reference": 250,
+      "estimate": 250,
+      "error_pct": 0.0,
+      "seconds": 8.5,
+      "tokens": 1830
+    },
+    {
+      "food": "a medium banana",
+      "reference": 105,
+      "estimate": 105,
+      "error_pct": 0.0,
+      "seconds": 5.8,
+      "tokens": 1745
+    },
+    {
+      "food": "2 large eggs, hard boiled",
+      "reference": 143,
+      "estimate": 156,
+      "error_pct": 9.1,
+      "seconds": 3.8,
+      "tokens": 1826
+    }
+  ]
+}

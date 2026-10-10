@@ -75,6 +75,11 @@ cd web && bun run test                # date and totals helpers
 `make lint`, `make typecheck` (and `make format`) in each package run the code
 checks that CI also runs on every push.
 
+**Evals** (`api/evals/`): accuracy on 8 foods with published calories,
+consistency of repeated estimates, advice on a sample history, and synthetic
+user interviews, with the original results quoted in the report. See
+[api/evals/README.md](api/evals/README.md).
+
 ## Deploy
 
 Vercel builds both services from `main` on every push. The Vercel project needs
