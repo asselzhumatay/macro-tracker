@@ -1,3 +1,4 @@
+import { Show, UserButton } from '@clerk/nextjs';
 import Link from 'next/link';
 
 function TopBar() {
@@ -13,6 +14,9 @@ function TopBar() {
         <span className="flex-1 text-right font-mono text-muted text-xs">
           Estimates by Claude · not medical advice
         </span>
+        <Show when="signed-in">
+          <UserButton />
+        </Show>
       </div>
     </header>
   );

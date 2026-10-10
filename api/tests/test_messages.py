@@ -47,8 +47,8 @@ async def test_food_is_logged_as_a_meal(
     assert body["reply"] == EGGS["reply"]
     assert body["meal"]["meal_type"] == "breakfast"
     assert len(body["meal"]["items"]) == 2
-    [(name, params)] = db.rpc_calls
-    assert name == "log_meal"
+    [params] = db.logged_meals()
+    assert db.rpc_calls[0][0] == "ensure_app_user"
     assert params["p_description"] == "2 eggs and toast"
     assert params["p_eaten_on"] == "2026-10-09"
     assert params["p_ai_estimate"] == EGGS
@@ -74,7 +74,7 @@ async def test_non_food_logs_nothing(
 
     assert res.status_code == 200
     assert res.json()["meal"] is None
-    assert db.rpc_calls == []
+    assert db.logged_meals() == []
 
 
 async def test_missing_meal_type_defaults_to_snack(
@@ -95,7 +95,7 @@ async def test_unreadable_reply_is_502(
     res = await client.post("/api/py/messages", json=BODY)
 
     assert res.status_code == 502
-    assert db.rpc_calls == []
+    assert db.logged_meals() == []
 
 
 async def test_provider_error_is_502(
@@ -141,7 +141,7 @@ async def test_requested_targets_are_saved(
     assert res.json()["targets"] == NEW_TARGETS
     [update] = db.updates["targets"]
     assert {k: update[k] for k in NEW_TARGETS} == NEW_TARGETS
-    assert db.rpc_calls == []
+    assert db.logged_meals() == []
 
 
 async def test_targets_untouched_without_a_request(

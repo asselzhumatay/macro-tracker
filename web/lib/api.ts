@@ -1,5 +1,6 @@
 /**
  * Browser helpers for the FastAPI service, served same-origin under /api/py.
+ * Every call carries the Clerk session token as a bearer token.
  */
 
 import type { Macros, MealItem } from '@/lib/day';
@@ -28,14 +29,16 @@ export interface MessageResult {
  * Send a chat message; Claude replies, logs a meal when it describes food, and
  * saves new targets when the user asks to change them.
  */
-export async function sendMessage(body: {
-  message: string;
-  eaten_on: string;
-  local_time: string;
-}): Promise<MessageResult> {
+export async function sendMessage(
+  body: { message: string; eaten_on: string; local_time: string },
+  token: string | null
+): Promise<MessageResult> {
   const res = await fetch('/api/py/messages', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token ?? ''}`,
+    },
     body: JSON.stringify(body),
   });
   if (!res.ok) {

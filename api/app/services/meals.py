@@ -149,6 +149,8 @@ async def handle_message(
     changed), token usage and duration.
     Raises InvalidReplyError when the reply does not match the schema.
     """
+    # Creates the caller's users row and default targets on their first message.
+    user_id = (await supabase.rpc("ensure_app_user").execute()).data
     system = render_prompt(
         "meal_system",
         eaten_on=eaten_on.isoformat(),
@@ -208,7 +210,7 @@ async def handle_message(
         await (
             supabase.table("targets")
             .update({**targets, "updated_at": datetime.now(UTC).isoformat()})
-            .eq("id", True)
+            .eq("user_id", user_id)
             .execute()
         )
 

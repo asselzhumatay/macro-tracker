@@ -6,10 +6,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
+    # Clerk development instance: https://<instance>.clerk.accounts.dev/.well-known/jwks.json
+    clerk_jwks_url: str = ""
     supabase_url: str = ""
-    # Server-only key that bypasses RLS. Version 1 has no sign-in, so the API
-    # (never the browser) reads and writes the shared tables with it.
-    supabase_secret_key: str = ""
+    # Public key; every query runs as the signed-in user under RLS.
+    supabase_publishable_key: str = ""
 
     # Stanford AI API Gateway: root URL (no /v1) and the key sent as a Bearer
     # token. Leave both empty and set ANTHROPIC_API_KEY to call Anthropic

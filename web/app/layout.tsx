@@ -1,7 +1,9 @@
+import { ClerkProvider } from '@clerk/nextjs';
 import type { Metadata } from 'next';
 import { IBM_Plex_Mono, Public_Sans } from 'next/font/google';
 
 import TopBar from '@/components/shell/TopBar';
+import { clerkAppearance } from '@/lib/appearance';
 
 import './globals.css';
 
@@ -25,14 +27,16 @@ export const metadata: Metadata = {
 
 function RootLayout({ children }: LayoutProps<'/'>) {
   return (
-    <html lang="en" className={`${publicSans.variable} ${plexMono.variable}`}>
-      <body>
-        <TopBar />
-        <main className="mx-auto w-full max-w-[1128px] pb-[30vh]">
-          {children}
-        </main>
-      </body>
-    </html>
+    <ClerkProvider appearance={clerkAppearance}>
+      <html lang="en" className={`${publicSans.variable} ${plexMono.variable}`}>
+        <body>
+          <TopBar />
+          <main className="mx-auto w-full max-w-[1128px] pb-[30vh]">
+            {children}
+          </main>
+        </body>
+      </html>
+    </ClerkProvider>
   );
 }
 

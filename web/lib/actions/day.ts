@@ -9,10 +9,9 @@ import {
   sumMacros,
   ZERO,
 } from '@/lib/day';
-import { createSecretClient } from '@/lib/supabase/secret';
+import { createClient } from '@/lib/supabase/server';
 
-// Version 1 has no sign-in: these actions read and write the shared tables
-// with the secret key, which stays on the server.
+// Every query runs as the signed-in user, so RLS limits it to their own rows.
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -22,7 +21,12 @@ export async function getDay(date: string): Promise<Day> {
   if (!DATE_RE.test(date)) {
     throw new Error('Invalid date');
   }
-  const supabase = createSecretClient();
+  const supabase = await createClient();
+  // First visit: creates the users row and default targets.
+  const ensured = await supabase.rpc('ensure_app_user');
+  if (ensured.error) {
+    throw new Error(ensured.error.message);
+  }
   const weekStart = addDays(date, -6);
 
   const [targets, meals, totals] = await Promise.all([
@@ -85,16 +89,14 @@ export async function deleteMeal(id: string): Promise<void> {
   if (!UUID_RE.test(id)) {
     throw new Error('Invalid meal id');
   }
-  const { error } = await createSecretClient()
-    .from('meals')
-    .delete()
-    .eq('id', id);
+  const supabase = await createClient();
+  const { error } = await supabase.from('meals').delete().eq('id', id);
   if (error) {
     throw new Error(error.message);
   }
 }
 
-/** Save the shared daily targets. Values are whole numbers within the table's checks. */
+/** Save the signed-in user's daily targets. Values are whole numbers within the table's checks. */
 export async function saveTargets(targets: Macros): Promise<void> {
   const clean = {
     calories: Math.round(targets.calories),
@@ -110,10 +112,15 @@ export async function saveTargets(targets: Macros): Promise<void> {
   ) {
     throw new Error('Calories must be 500–10000 and each macro 0–1000 g.');
   }
-  const { error } = await createSecretClient()
+  const supabase = await createClient();
+  const ensured = await supabase.rpc('ensure_app_user');
+  if (ensured.error) {
+    throw new Error(ensured.error.message);
+  }
+  const { error } = await supabase
     .from('targets')
     .update({ ...clean, updated_at: new Date().toISOString() })
-    .eq('id', true);
+    .eq('user_id', ensured.data);
   if (error) {
     throw new Error(error.message);
   }

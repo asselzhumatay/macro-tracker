@@ -70,6 +70,10 @@ class FakeSupabase:
     def table(self, name: str) -> _Query:
         return _Query(self.tables[name], self.updates.setdefault(name, []))
 
-    def rpc(self, name: str, params: dict[str, Any]) -> _Query:
-        self.rpc_calls.append((name, params))
+    def rpc(self, name: str, params: dict[str, Any] | None = None) -> _Query:
+        self.rpc_calls.append((name, params or {}))
         return _Query("00000000-0000-0000-0000-000000000001")
+
+    def logged_meals(self) -> list[dict[str, Any]]:
+        """Parameters of each log_meal() call."""
+        return [params for name, params in self.rpc_calls if name == "log_meal"]

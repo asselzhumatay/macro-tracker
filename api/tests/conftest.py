@@ -1,7 +1,8 @@
 """Shared fixtures.
 
 Claude and Supabase are replaced at their dependency boundaries by small fakes,
-so the tests need no keys, no network, and cost nothing.
+so the tests need no keys, no network, and cost nothing. Overriding
+get_supabase also skips Clerk token checking; `anonymous` keeps it.
 """
 
 from collections.abc import AsyncIterator
@@ -34,3 +35,12 @@ async def client(claude: FakeAnthropic, db: FakeSupabase) -> AsyncIterator[Async
     ) as c:
         yield c
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+async def anonymous() -> AsyncIterator[AsyncClient]:
+    """A client with no dependency overrides: real Clerk token checking."""
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test"
+    ) as c:
+        yield c

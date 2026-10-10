@@ -22,7 +22,7 @@ interface TargetsDialogProps {
   onSaved: () => void;
 }
 
-/** Edit the shared daily calorie and macro targets. */
+/** Edit the signed-in user's daily calorie and macro targets. */
 function TargetsDialog({ targets, onSaved }: TargetsDialogProps) {
   const [open, setOpen] = useState(false);
   const [values, setValues] = useState(targets);
@@ -65,7 +65,8 @@ function TargetsDialog({ targets, onSaved }: TargetsDialogProps) {
           <DialogHeader>
             <DialogTitle>Daily targets</DialogTitle>
             <DialogDescription>
-              Shared by everyone using this version of the app.
+              Your goals for each day. You can also ask in the chat, e.g. “set
+              my targets for 55 kg”.
             </DialogDescription>
           </DialogHeader>
           <div className="my-5 grid grid-cols-2 gap-4">

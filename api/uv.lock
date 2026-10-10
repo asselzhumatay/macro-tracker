@@ -931,6 +931,7 @@ dependencies = [
     { name = "jinja2" },
     { name = "postgrest" },
     { name = "pydantic-settings" },
+    { name = "pyjwt", extra = ["crypto"] },
     { name = "supabase" },
 ]
 
@@ -951,6 +952,7 @@ requires-dist = [
     { name = "jinja2", specifier = ">=3.1.6" },
     { name = "postgrest", specifier = ">=2.31.0" },
     { name = "pydantic-settings", specifier = ">=2.15.0" },
+    { name = "pyjwt", extras = ["crypto"], specifier = ">=2.15.1" },
     { name = "supabase", specifier = ">=2.31.0" },
 ]
 

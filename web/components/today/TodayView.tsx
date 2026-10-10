@@ -1,5 +1,6 @@
 'use client';
 
+import { useAuth } from '@clerk/nextjs';
 import { useCallback, useEffect, useState } from 'react';
 
 import LabelBar from '@/components/primitives/LabelBar';
@@ -14,6 +15,7 @@ import { addDays, type Day, formatDay, localDate, localTime } from '@/lib/day';
 
 /** The whole app: chat to log meals, with the day's totals beside it. */
 function TodayView() {
+  const { getToken } = useAuth();
   // The date comes from the browser so "today" matches the user's time zone.
   const [today, setToday] = useState<string | null>(null);
   const [date, setDate] = useState<string | null>(null);
@@ -51,11 +53,10 @@ function TodayView() {
     setError(null);
     setPending(message);
     try {
-      const result = await sendMessage({
-        message,
-        eaten_on: date,
-        local_time: localTime(),
-      });
+      const result = await sendMessage(
+        { message, eaten_on: date, local_time: localTime() },
+        await getToken()
+      );
       if (result.targets && !result.meal) {
         // A targets change logs no meal, so keep the exchange in the thread.
         await load(date);
