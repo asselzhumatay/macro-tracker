@@ -13,6 +13,7 @@ CREATE TABLE meals (
   eaten_on DATE NOT NULL,
   meal_type TEXT NOT NULL CHECK (meal_type IN ('breakfast', 'lunch', 'dinner', 'snack')),
   description TEXT NOT NULL CHECK (length(description) BETWEEN 1 AND 2000),
+  reply TEXT NOT NULL DEFAULT '',
   ai_estimate JSONB,
   model TEXT,
   input_tokens INTEGER,
@@ -25,7 +26,8 @@ COMMENT ON TABLE meals IS 'A logged meal: the user''s description and its saved 
 COMMENT ON COLUMN meals.id IS 'Meal id.';
 COMMENT ON COLUMN meals.eaten_on IS 'The user''s local calendar date of the meal.';
 COMMENT ON COLUMN meals.meal_type IS 'breakfast, lunch, dinner or snack.';
-COMMENT ON COLUMN meals.description IS 'What the user typed.';
+COMMENT ON COLUMN meals.description IS 'What the user typed in the chat.';
+COMMENT ON COLUMN meals.reply IS 'Claude''s chat reply when the meal was logged.';
 COMMENT ON COLUMN meals.ai_estimate IS 'Claude''s original estimate, before the user''s edits.';
 COMMENT ON COLUMN meals.model IS 'Claude model id that produced the estimate.';
 COMMENT ON COLUMN meals.input_tokens IS 'Input tokens billed for the estimate.';
@@ -72,6 +74,7 @@ CREATE FUNCTION log_meal(
   p_eaten_on DATE,
   p_meal_type TEXT,
   p_description TEXT,
+  p_reply TEXT,
   p_items JSONB,
   p_ai_estimate JSONB DEFAULT NULL,
   p_model TEXT DEFAULT NULL,
@@ -92,11 +95,11 @@ BEGIN
   END IF;
 
   INSERT INTO public.meals (
-    eaten_on, meal_type, description, ai_estimate, model,
+    eaten_on, meal_type, description, reply, ai_estimate, model,
     input_tokens, output_tokens, duration_ms
   )
   VALUES (
-    p_eaten_on, p_meal_type, p_description, p_ai_estimate, p_model,
+    p_eaten_on, p_meal_type, p_description, p_reply, p_ai_estimate, p_model,
     p_input_tokens, p_output_tokens, p_duration_ms
   )
   RETURNING id INTO new_id;

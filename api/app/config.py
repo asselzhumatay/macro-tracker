@@ -2,19 +2,25 @@
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-MODELS = ("claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-4-5")
-
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    clerk_jwks_url: str = ""
     supabase_url: str = ""
-    supabase_publishable_key: str = ""
-    anthropic_api_key: str = ""
+    # Server-only key that bypasses RLS. Version 1 has no sign-in, so the API
+    # (never the browser) reads and writes the shared tables with it.
+    supabase_secret_key: str = ""
 
-    default_model: str = MODELS[0]
-    max_tokens: int = 8192
+    # Stanford AI API Gateway: root URL (no /v1) and the key sent as a Bearer
+    # token. Leave the base URL empty and set ANTHROPIC_API_KEY instead to call
+    # Anthropic directly.
+    anthropic_base_url: str = ""
+    anthropic_auth_token: str = ""
+    anthropic_api_key: str = ""
+    # Model id or gateway alias; must match an alias the key is allowed to use.
+    anthropic_model: str = "claude-opus-5-5"
+
+    max_tokens: int = 4096
 
 
 settings = Settings()

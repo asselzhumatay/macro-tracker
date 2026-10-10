@@ -1,0 +1,123 @@
+import json
+
+import httpx2
+from anthropic import APIStatusError
+from httpx import AsyncClient
+
+from tests.fakes import FakeAnthropic, FakeSupabase
+
+BODY = {"message": "2 eggs and toast", "eaten_on": "2026-10-09", "local_time": "08:30"}
+
+EGGS = {
+    "reply": "Logged breakfast: about 300 kcal.",
+    "meal_type": "breakfast",
+    "items": [
+        {
+            "name": "eggs",
+            "quantity": "2 large",
+            "calories": 140,
+            "protein_g": 12,
+            "carbs_g": 1,
+            "fat_g": 10,
+        },
+        {
+            "name": "toast",
+            "quantity": "1 slice",
+            "calories": 160,
+            "protein_g": 5,
+            "carbs_g": 28,
+            "fat_g": 3,
+        },
+    ],
+}
+
+
+async def test_food_is_logged_as_a_meal(
+    client: AsyncClient, claude: FakeAnthropic, db: FakeSupabase
+) -> None:
+    claude.text = json.dumps(EGGS)
+
+    res = await client.post("/api/py/messages", json=BODY)
+
+    assert res.status_code == 200
+    body = res.json()
+    assert body["reply"] == EGGS["reply"]
+    assert body["meal"]["meal_type"] == "breakfast"
+    assert len(body["meal"]["items"]) == 2
+    [(name, params)] = db.rpc_calls
+    assert name == "log_meal"
+    assert params["p_description"] == "2 eggs and toast"
+    assert params["p_eaten_on"] == "2026-10-09"
+    assert params["p_ai_estimate"] == EGGS
+
+
+async def test_prompt_includes_targets_and_time(
+    client: AsyncClient, claude: FakeAnthropic
+) -> None:
+    await client.post("/api/py/messages", json=BODY)
+
+    [call] = claude.calls
+    assert "2000 kcal" in call["system"]
+    assert "08:30" in call["system"]
+    assert call["output_config"]["format"]["type"] == "json_schema"
+
+
+async def test_non_food_logs_nothing(
+    client: AsyncClient, claude: FakeAnthropic, db: FakeSupabase
+) -> None:
+    res = await client.post(
+        "/api/py/messages", json={**BODY, "message": "what should I eat?"}
+    )
+
+    assert res.status_code == 200
+    assert res.json()["meal"] is None
+    assert db.rpc_calls == []
+
+
+async def test_missing_meal_type_defaults_to_snack(
+    client: AsyncClient, claude: FakeAnthropic, db: FakeSupabase
+) -> None:
+    claude.text = json.dumps({**EGGS, "meal_type": None})
+
+    res = await client.post("/api/py/messages", json=BODY)
+
+    assert res.json()["meal"]["meal_type"] == "snack"
+
+
+async def test_unreadable_reply_is_502(
+    client: AsyncClient, claude: FakeAnthropic, db: FakeSupabase
+) -> None:
+    claude.text = '{"reply": "cut off'
+
+    res = await client.post("/api/py/messages", json=BODY)
+
+    assert res.status_code == 502
+    assert db.rpc_calls == []
+
+
+async def test_provider_error_is_502(
+    client: AsyncClient, claude: FakeAnthropic
+) -> None:
+    request = httpx2.Request("POST", "https://gateway.test/v1/messages")
+    claude.error = APIStatusError(
+        "model not allowed",
+        response=httpx2.Response(401, request=request),
+        body=None,
+    )
+
+    res = await client.post("/api/py/messages", json=BODY)
+
+    assert res.status_code == 502
+    assert "model not allowed" in res.json()["detail"]
+
+
+async def test_input_is_validated(client: AsyncClient, claude: FakeAnthropic) -> None:
+    too_long = {**BODY, "message": "x" * 1001}
+    for bad in (
+        {**BODY, "message": "   "},
+        too_long,
+        {**BODY, "local_time": "8:30pm"},
+    ):
+        res = await client.post("/api/py/messages", json=bad)
+        assert res.status_code == 422
+    assert claude.calls == []

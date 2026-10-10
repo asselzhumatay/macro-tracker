@@ -1,0 +1,178 @@
+"""Meal chat: one Claude call per message that replies and, for food, logs a meal."""
+
+import json
+import time
+from datetime import date
+from typing import Any, Literal
+
+import anthropic
+from anthropic.types import MessageParam, OutputConfigParam
+from pydantic import BaseModel, Field, ValidationError
+from supabase import AsyncClient
+
+from app.config import settings
+from app.db import rows
+from app.prompts import render_prompt
+
+MealType = Literal["breakfast", "lunch", "dinner", "snack"]
+
+_NUTRIENT = {"type": "number", "minimum": 0}
+
+# Written out by hand (rather than generated from the models below) because
+# structured outputs require additionalProperties: false on every object.
+REPLY_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "reply": {"type": "string"},
+        "meal_type": {
+            "anyOf": [
+                {"type": "string", "enum": ["breakfast", "lunch", "dinner", "snack"]},
+                {"type": "null"},
+            ]
+        },
+        "items": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string"},
+                    "quantity": {"type": "string"},
+                    "calories": _NUTRIENT,
+                    "protein_g": _NUTRIENT,
+                    "carbs_g": _NUTRIENT,
+                    "fat_g": _NUTRIENT,
+                },
+                "required": [
+                    "name",
+                    "quantity",
+                    "calories",
+                    "protein_g",
+                    "carbs_g",
+                    "fat_g",
+                ],
+                "additionalProperties": False,
+            },
+        },
+    },
+    "required": ["reply", "meal_type", "items"],
+    "additionalProperties": False,
+}
+
+
+class FoodItem(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    quantity: str = Field(max_length=200)
+    calories: float = Field(ge=0)
+    protein_g: float = Field(ge=0)
+    carbs_g: float = Field(ge=0)
+    fat_g: float = Field(ge=0)
+
+
+class MealReply(BaseModel):
+    reply: str
+    meal_type: MealType | None
+    items: list[FoodItem]
+
+
+class InvalidReplyError(Exception):
+    """Claude's reply did not match the schema, e.g. it was cut off."""
+
+
+_TOTAL_FIELDS = ("calories", "protein_g", "carbs_g", "fat_g")
+
+
+async def _today(supabase: AsyncClient, eaten_on: date) -> dict[str, Any]:
+    """Targets, totals and meals for the day, as context for the prompt."""
+    targets = rows(await supabase.table("targets").select("*").execute())[0]
+    totals = rows(
+        await supabase.table("daily_totals")
+        .select("*")
+        .eq("eaten_on", eaten_on.isoformat())
+        .execute()
+    )
+    meals = rows(
+        await supabase.table("meals")
+        .select("meal_type, description")
+        .eq("eaten_on", eaten_on.isoformat())
+        .order("created_at")
+        .execute()
+    )
+    day = totals[0] if totals else dict.fromkeys(_TOTAL_FIELDS, 0)
+    return {
+        "targets": targets,
+        "totals": {f: round(float(day[f])) for f in _TOTAL_FIELDS},
+        "meals": meals,
+    }
+
+
+async def handle_message(
+    supabase: AsyncClient,
+    client: anthropic.AsyncAnthropic,
+    message: str,
+    eaten_on: date,
+    local_time: str,
+) -> dict[str, Any]:
+    """Ask Claude about `message`; if it describes food, save it as a meal.
+
+    Returns the reply, the saved meal (or None), token usage and duration.
+    Raises InvalidReplyError when the reply does not match the schema.
+    """
+    system = render_prompt(
+        "meal_system",
+        eaten_on=eaten_on.isoformat(),
+        local_time=local_time,
+        **await _today(supabase, eaten_on),
+    )
+    output_config: OutputConfigParam = {
+        "format": {"type": "json_schema", "schema": REPLY_SCHEMA}
+    }
+    messages: list[MessageParam] = [{"role": "user", "content": message}]
+    started = time.perf_counter()
+    response = await client.messages.create(
+        model=settings.anthropic_model,
+        max_tokens=settings.max_tokens,
+        system=system,
+        messages=messages,
+        output_config=output_config,
+    )
+    duration_ms = round((time.perf_counter() - started) * 1000)
+
+    text = "".join(block.text for block in response.content if block.type == "text")
+    try:
+        parsed = MealReply.model_validate(json.loads(text))
+    except (json.JSONDecodeError, ValidationError) as exc:
+        raise InvalidReplyError(
+            f"Claude's reply could not be read (stop reason: {response.stop_reason})."
+        ) from exc
+
+    usage = {
+        "input_tokens": response.usage.input_tokens,
+        "output_tokens": response.usage.output_tokens,
+    }
+    meal = None
+    if parsed.items:
+        meal_type = parsed.meal_type or "snack"
+        items = [item.model_dump() for item in parsed.items]
+        result = await supabase.rpc(
+            "log_meal",
+            {
+                "p_eaten_on": eaten_on.isoformat(),
+                "p_meal_type": meal_type,
+                "p_description": message,
+                "p_reply": parsed.reply,
+                "p_items": items,
+                "p_ai_estimate": parsed.model_dump(),
+                "p_model": settings.anthropic_model,
+                "p_input_tokens": usage["input_tokens"],
+                "p_output_tokens": usage["output_tokens"],
+                "p_duration_ms": duration_ms,
+            },
+        ).execute()
+        meal = {"id": result.data, "meal_type": meal_type, "items": items}
+
+    return {
+        "reply": parsed.reply,
+        "meal": meal,
+        "duration_ms": duration_ms,
+        **usage,
+    }

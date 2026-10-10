@@ -1,44 +1,14 @@
-"""A stand-in for the Anthropic client, replaced at the dependency boundary."""
+"""Stand-ins for the Anthropic and Supabase clients."""
 
-from collections.abc import AsyncIterator
-from types import SimpleNamespace, TracebackType
+from types import SimpleNamespace
 from typing import Any
 
-
-class _Stream:
-    def __init__(self, chunks: list[str], fail_after: int | None) -> None:
-        self._chunks = chunks
-        self._fail_after = fail_after
-
-    async def __aenter__(self) -> "_Stream":
-        return self
-
-    async def __aexit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc: BaseException | None,
-        tb: TracebackType | None,
-    ) -> None:
-        return None
-
-    @property
-    async def text_stream(self) -> AsyncIterator[str]:
-        for i, chunk in enumerate(self._chunks):
-            if self._fail_after is not None and i >= self._fail_after:
-                raise RuntimeError("upstream connection reset")
-            yield chunk
-
-    async def get_final_message(self) -> SimpleNamespace:
-        return SimpleNamespace(usage=SimpleNamespace(input_tokens=12, output_tokens=34))
+TARGETS = {"calories": 2000, "protein_g": 120, "carbs_g": 225, "fat_g": 65}
 
 
 class _Messages:
     def __init__(self, fake: "FakeAnthropic") -> None:
         self._fake = fake
-
-    def stream(self, **kwargs: Any) -> _Stream:
-        self._fake.calls.append(kwargs)
-        return _Stream(self._fake.chunks, self._fake.fail_after)
 
     async def create(self, **kwargs: Any) -> Any:
         self._fake.calls.append(kwargs)
@@ -46,27 +16,54 @@ class _Messages:
             raise self._fake.error
         return SimpleNamespace(
             content=[SimpleNamespace(type="text", text=self._fake.text)],
+            stop_reason="end_turn",
             usage=SimpleNamespace(input_tokens=5, output_tokens=7),
         )
 
 
 class FakeAnthropic:
-    """Records each request; streams `chunks` or returns `text` as the reply.
+    """Records each request and returns `text` as the reply (or raises `error`)."""
 
-    `fail_after=n` raises mid-stream after n chunks; `error` is raised by
-    `messages.create`.
-    """
-
-    def __init__(
-        self,
-        chunks: list[str] | None = None,
-        text: str = "",
-        fail_after: int | None = None,
-        error: Exception | None = None,
-    ) -> None:
-        self.chunks = chunks or []
-        self.text = text
-        self.fail_after = fail_after
-        self.error = error
+    def __init__(self) -> None:
         self.calls: list[dict[str, Any]] = []
+        self.text = '{"reply": "Hi!", "meal_type": null, "items": []}'
+        self.error: Exception | None = None
         self.messages = _Messages(self)
+
+
+class _Query:
+    """A chainable query; every filter is a no-op and execute() returns `data`."""
+
+    def __init__(self, data: Any) -> None:
+        self._data = data
+
+    def select(self, *args: Any) -> "_Query":
+        return self
+
+    def eq(self, *args: Any) -> "_Query":
+        return self
+
+    def order(self, *args: Any) -> "_Query":
+        return self
+
+    async def execute(self) -> SimpleNamespace:
+        return SimpleNamespace(data=self._data)
+
+
+class FakeSupabase:
+    """Serves fixed table contents and records rpc() calls."""
+
+    def __init__(self) -> None:
+        self.tables: dict[str, Any] = {
+            "targets": [TARGETS],
+            "daily_totals": [],
+            "meals": [],
+        }
+        self.rpc_calls: list[tuple[str, dict[str, Any]]] = []
+
+    def table(self, name: str) -> _Query:
+        return _Query(self.tables[name])
+
+    def rpc(self, name: str, params: dict[str, Any]) -> _Query:
+        self.rpc_calls.append((name, params))
+        return _Query("00000000-0000-0000-0000-000000000001")

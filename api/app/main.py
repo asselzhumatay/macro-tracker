@@ -1,8 +1,8 @@
 from fastapi import APIRouter, FastAPI
 
-from app.routers import chat, structured
+from app.routers import messages
 
-app = FastAPI(title="a-stack-api")
+app = FastAPI(title="macro-tracker-api")
 
 # Vercel Services forwards the full request path, so routes live under the
 # same /api/py prefix the browser uses, in every environment.
@@ -14,7 +14,6 @@ async def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-api.include_router(chat.router)
-api.include_router(structured.router)
+api.include_router(messages.router)
 
 app.include_router(api)
