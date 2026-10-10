@@ -19,6 +19,14 @@
   --color-hair: #dcdcda;
   --color-link: #cfcfcc;
 
+  /* Macro identity colors: the only colors in the interface, used for chart
+     marks and meter fills, never for text. First three slots of the dataviz
+     categorical palette (colorblind-safe as a set; fat is < 3:1 on white, so
+     every colored mark has its value written beside it). */
+  --color-protein: #2a78d6;
+  --color-carbs: #eb6834;
+  --color-fat: #1baf7a;
+
   --font-sans: var(--font-public-sans), system-ui, -apple-system, sans-serif;
   --font-mono:
     var(--font-plex-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -242,20 +250,34 @@
   }
 
   .meter-fill {
-    @apply h-full bg-ink;
+    @apply h-full;
     transition: width 240ms ease;
   }
 
-  /* One day in the week chart. The whole column is the hit target; the
-     selected day is solid ink, the others a lighter ink. */
-  .week-bar-fill {
-    @apply min-h-px bg-muted;
-    transition: background-color 160ms ease;
+  /* One day in the week chart. The whole column is the hit target; days other
+     than the selected one are faded so the selected bar stands out. */
+  .week-bar {
+    outline: none;
   }
 
-  .week-bar[aria-pressed="true"] .week-bar-fill,
-  .week-bar:hover .week-bar-fill {
-    @apply bg-ink;
+  .week-bar:focus-visible {
+    outline: 1px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+
+  .week-bar-part {
+    @apply min-h-px w-full;
+    opacity: 0.45;
+    transition: opacity 160ms ease;
+  }
+
+  .week-bar-empty {
+    @apply h-px w-full bg-hair;
+  }
+
+  .week-bar[aria-pressed="true"] .week-bar-part,
+  .week-bar:hover .week-bar-part {
+    opacity: 1;
   }
 }
 
@@ -263,7 +285,7 @@
   .row-arrow,
   a.cell,
   .meter-fill,
-  .week-bar-fill {
+  .week-bar-part {
     transition: none;
   }
 }

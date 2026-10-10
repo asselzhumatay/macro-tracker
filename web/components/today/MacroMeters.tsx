@@ -1,5 +1,13 @@
 import { MACROS, type Macros } from '@/lib/day';
 
+// Same identity colors as the week chart; calories stay ink.
+const FILL: Record<keyof Macros, string> = {
+  calories: 'bg-ink',
+  protein_g: 'bg-protein',
+  carbs_g: 'bg-carbs',
+  fat_g: 'bg-fat',
+};
+
 interface MacroMetersProps {
   totals: Macros;
   targets: Macros;
@@ -26,7 +34,7 @@ function MacroMeters({ totals, targets }: MacroMetersProps) {
             {/* Decorative: the numbers above and below carry the same values. */}
             <div className="meter mt-3" aria-hidden>
               <div
-                className="meter-fill"
+                className={`meter-fill ${FILL[key]}`}
                 style={{ width: `${Math.min(share, 1) * 100}%` }}
               />
             </div>

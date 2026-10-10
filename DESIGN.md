@@ -2,7 +2,9 @@
 
 The interface is **monochrome, hairline-ruled, and typographically driven**:
 no border radius, no shadows (except the subtle lift on a hovered grid cell),
-no accent color, no dark mode. Hierarchy comes from type, rules, and
+no accent color, no dark mode. The one exception is three macro identity
+colors (`protein`, `carbs`, `fat`) used only for chart marks and meter fills,
+never for text, always with the value written beside them. Hierarchy comes from type, rules, and
 whitespace.
 
 ## Color
