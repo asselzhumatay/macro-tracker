@@ -16,7 +16,8 @@ from app.prompts import render_prompt
 
 MealType = Literal["breakfast", "lunch", "dinner", "snack"]
 
-_NUTRIENT = {"type": "number", "minimum": 0}
+# Structured outputs reject numeric bounds like "minimum"; FoodItem enforces >= 0.
+_NUTRIENT = {"type": "number"}
 
 # Written out by hand (rather than generated from the models below) because
 # structured outputs require additionalProperties: false on every object.
@@ -129,7 +130,7 @@ async def handle_message(
     messages: list[MessageParam] = [{"role": "user", "content": message}]
     started = time.perf_counter()
     response = await client.messages.create(
-        model=settings.anthropic_model,
+        model=settings.llm_model,
         max_tokens=settings.max_tokens,
         system=system,
         messages=messages,
@@ -162,7 +163,7 @@ async def handle_message(
                 "p_reply": parsed.reply,
                 "p_items": items,
                 "p_ai_estimate": parsed.model_dump(),
-                "p_model": settings.anthropic_model,
+                "p_model": settings.llm_model,
                 "p_input_tokens": usage["input_tokens"],
                 "p_output_tokens": usage["output_tokens"],
                 "p_duration_ms": duration_ms,

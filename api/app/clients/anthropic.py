@@ -15,8 +15,8 @@ def get_anthropic_client() -> anthropic.AsyncAnthropic:
     """
     return anthropic.AsyncAnthropic(
         api_key=settings.anthropic_api_key or None,
-        auth_token=settings.anthropic_auth_token or None,
-        base_url=settings.anthropic_base_url or None,
+        auth_token=settings.ai_gateway_key or None,
+        base_url=settings.ai_gateway_url or "https://api.anthropic.com",
         max_retries=_MAX_RETRIES,
         timeout=_TIMEOUT_S,
     )
